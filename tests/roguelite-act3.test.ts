@@ -97,7 +97,7 @@ describe('Acte 3', () => {
     expect(combats.length).toBeGreaterThan(0);
     for (const o of combats) expect((o as { deck: string }).deck.startsWith('a3:')).toBe(true);
     expect(optionsFor({ ...run, node: 8 })).toEqual([expect.objectContaining({ kind: 'boss', titan: 'discorde' })]);
-    expect(optionsFor({ ...run, node: 4 }).find(o => o.kind === 'miniboss')).toEqual(expect.objectContaining({ boss: 'reflet' }));
+    expect(['reflet', 'famine']).toContain((optionsFor({ ...run, node: 4 }).find(o => o.kind === 'miniboss') as { boss: string }).boss);
   });
   it('10 decks : les 6 paires et les 4 trios, de 45 cartes', () => {
     expect(ACT3_DECKS).toHaveLength(10);

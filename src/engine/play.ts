@@ -13,6 +13,12 @@ export function tacticReduction(ctx: Ctx, p: PlayerId): number {
   return ctx.units(p).reduce((n, u) => n + (u.leader ? card(u.leader).tacticCostReduction ?? 0 : 0)
     + ((card(u.cardId).unitTacticCostReduction as number | undefined) ?? 0), 0); // Vision, Lettrée du Conclave
 }
+/** Oracle des épines : réduction de la prochaine Tactique du tour, gagnée par la lassitude venue des cartes. */
+let skipOracle = false;
+export function oracleDiscount(ctx: Ctx, p: PlayerId): number {
+  const o = ctx.player(p).oracle;
+  return !skipOracle && o && o.marker === ctx.turnMarker() ? o.n : 0;
+}
 export function dynamicRawCost(ctx: Ctx, c: CardDef, p: PlayerId): number {
   if (c.dynamicCost === 'frontEmpty') return ctx.player(p).board.avant.filter(u => !u).length;
   if (c.dynamicCost === 'brokenEnemyCount') return ctx.units(opponentOf(p)).filter(u => u.brokenMorale).length;
@@ -23,14 +29,14 @@ export function cardCost(ctx: Ctx, p: PlayerId, h: HandCard): number {
   const c = card(h.cardId);
   if (c.dynamicCost) {
     const raw = dynamicRawCost(ctx, c, p);
-    return raw <= 0 ? 0 : Math.max(0, raw - tacticReduction(ctx, p));
+    return raw <= 0 ? 0 : Math.max(0, raw - tacticReduction(ctx, p) - oracleDiscount(ctx, p));
   }
   let cost = c.cout - (h.discount ?? 0) + (ctx.player(p).costTax?.[baseCard(c.id)] ?? 0); // Interrogatoire : surcoût de toutes les copies
   if (c.types?.includes('Basilic')) {
     for (const u of ctx.units(p)) cost -= (card(u.cardId).basilicCostReduction as number | undefined) ?? 0;
   }
   if (c.elementalDiscount && ctx.controlsElemental(p)) cost -= c.elementalDiscount;
-  if (c.cardType === 'Tactique') cost -= tacticReduction(ctx, p);
+  if (c.cardType === 'Tactique') cost -= tacticReduction(ctx, p) + oracleDiscount(ctx, p);
   if (c.cardType === 'Leader') for (const u of ctx.units(p)) cost -= (card(u.cardId).leaderCostReduction as number | undefined) ?? 0; // Le Commandant
   if (c.cardType === 'Leader' && ctx.player(p).leaderSeal && ctx.player(p).leaderSealTurn !== ctx.s.turn) cost -= 1; // Sceau impérial (roguelite)
   return Math.max(0, cost);
@@ -182,6 +188,10 @@ export function playCard(ctx: Ctx, p: PlayerId, handUid: number, target?: SlotRe
 
   const cost = targetedCost(ctx, p, h, target);
   if (cost > pl.resource) return 'resource';
+  // Oracle des épines : la réduction est consommée par cette Tactique ; si elle dépassait son coût, une carte piochée.
+  const od = c.cardType === 'Tactique' && !h.freeCopy ? oracleDiscount(ctx, p) : 0;
+  let oracleDraw = false;
+  if (od) { skipOracle = true; const raw = targetedCost(ctx, p, h, target); skipOracle = false; pl.oracle = undefined; oracleDraw = od > raw; }
   pl.resource -= cost;
   if (c.cardType === 'Leader' && pl.leaderSeal && pl.leaderSealTurn !== ctx.s.turn) pl.leaderSealTurn = ctx.s.turn;
   pl.hand.splice(hIdx, 1);
@@ -192,6 +202,7 @@ export function playCard(ctx: Ctx, p: PlayerId, handUid: number, target?: SlotRe
   else {
     if (!h.generated) ctx.discard(p, c.id, true);
     pl.tacticsThisTurn = (pl.tacticsThisTurn ?? 0) + 1;
+    if (oracleDraw) ctx.draw(p, 'oracle_epines');
     // Inépuisable (roguelite) : une carte piochée toutes les N Tactiques.
     if (pl.tacticDrawEvery) { pl.tacticCount = (pl.tacticCount ?? 0) + 1; if (pl.tacticCount % pl.tacticDrawEvery === 0) ctx.draw(p, 'inepuisable'); }
     // Formation en Carré adverse : ses régiments ciblés gagnent de l'Armure avant la résolution.
@@ -272,6 +283,9 @@ function deployRegiment(ctx: Ctx, p: PlayerId, c: CardDef, ref: SlotRef, minion 
       const t = carriers[ctx.randomInt(carriers.length)];
       if (t) ctx.permaDebuff(opponentOf(p), t.leader!, { bonusPct: -drain * sac.niveau });
     }
+    const fgive = card(sac.cardId).sacrificeGivesFormationAtk as number | undefined; // Conscrits du Pacte
+    if (fgive) u.baseAtk += fgive * ctx.rowNeighbors(ref).filter(x => x.uid !== sac.uid && x.types.includes('Empire')).length;
+    if (sac.leader && card(sac.leader).sacrificeGivesEmpire && !u.types.includes('Empire')) u.types = [...u.types, 'Empire']; // Chapelain
     const grant = card(sac.cardId).onSacrificeGrant as { keywords?: string[]; arrivesReady?: boolean } | undefined;
     if (grant) {
       for (const k of grant.keywords ?? []) addKeyword(u, k);
@@ -402,6 +416,11 @@ export function attachLeader(ctx: Ctx, p: PlayerId, c: CardDef, u: Unit): void {
   u.leader = c.id;
   u.leaderOwner = p;
   u.leaderSince = ctx.s.turn; // Quartier-maître
+  // Fauconnier de la Marche : le régiment adverse en face du porteur d'un Leader joué devient la Proie.
+  if (u.controller === p && ctx.units(p).some(x => card(x.cardId).preyOnLeaderAttach && !x.brokenMorale)) {
+    const r = ctx.slotOf(u.uid);
+    if (r && r.zone !== 'isole') ctx.setPrey(p, ctx.player(opponentOf(p)).board[r.zone][r.idx], 'fauconnier_marche');
+  }
   if (c.bonusMor) { u.maxMor += c.bonusMor; u.currentMor = Math.min(u.maxMor, u.currentMor + c.bonusMor); }
   ctx.emit({ type: 'leaderAttached', player: p, leaderId: c.id, uid: u.uid, cardId: u.cardId });
   if (c.bonusEnd) { u.maxEnd += c.bonusEnd; u.currentEnd += c.bonusEnd; }
@@ -451,6 +470,16 @@ function nomadArrival(ctx: Ctx, p: PlayerId, u: Unit, asCard: string = u.cardId)
   const opp = ctx.player(q);
   const note = (key: string, data?: Record<string, unknown>) => ctx.emit({ type: 'effect', key, player: p, cardId: asCard, data });
   switch (baseCard(asCard)) {
+    case 'sergent_oasis': // binôme : usure si un Leader est en place
+      if (ctx.units(p).some(x => x.leader && x.leaderOwner === p)) ctx.mill(q, 1, asCard); else note('noTarget');
+      break;
+    case 'rabatteur_oasis': { // binôme : Proie au Moral le plus bas, puis usure
+      let t: Unit | null = null;
+      for (const e of [...opp.board.avant, ...opp.board.arriere]) if (e && (!t || e.currentMor < t.currentMor)) t = e;
+      ctx.setPrey(p, t, asCard);
+      if (!ctx.over) ctx.mill(q, 1, asCard);
+      break;
+    }
     case 'jeune_nomade': {
       if (!opp.hand.length) { note('noTarget'); break; }
       ctx.discardFromHand(q, opp.hand[ctx.randomInt(opp.hand.length)]!.uid, u.cardId);
@@ -887,6 +916,39 @@ function resolveTactic(ctx: Ctx, p: PlayerId, c: CardDef, t1?: SlotRef, t2?: Slo
       ctx.queueChoice('pacteSuccession', p, c.id);
       break;
     }
+    // --- Binômes (décembre 2026) ---
+    case 'hymneLigne': {
+      const second = (pl.tacticsThisTurn ?? 0) >= 2;
+      const plan = ctx.units(p).map(x => { const r = ctx.slotOf(x.uid); return { x, n: r ? ctx.rowNeighbors(r).length : 0 }; });
+      for (const { x, n } of plan) if (!ctx.over && ctx.isAlive(x) && (n || second)) ctx.heal(x, 5 * n, second ? 1 : 0, c.id);
+      break;
+    }
+    case 'sermentSang': {
+      ctx.gainLassitude(p, (c.lassitudeCost as number | undefined) ?? 2, c.id);
+      if (ctx.over) break;
+      const to = ctx.unitAt(t2!)!;
+      ctx.moveLeader(target!, to, c.id);
+      to.keywords.push('Effrayant 1');
+      break;
+    }
+    case 'requisition': {
+      const n = Math.min(3, ctx.units(p).filter(x => x.leader && x.leaderOwner === p).length);
+      if (n) ctx.mill(opponentOf(p), n, c.id); else note('noTarget');
+      break;
+    }
+    case 'presage':
+      if ((pl.tacticsThisTurn ?? 0) >= 2) ctx.mill(opponentOf(p), 3, c.id);
+      else if (ctx.player(opponentOf(p)).deck.length) ctx.queueChoice('presage', p, c.id);
+      else note('noTarget');
+      break;
+    case 'offrandeDesert': {
+      const lvl = target!.niveau, id = target!.cardId, born = target!.bornTurn ?? ctx.s.turn;
+      ctx.emit({ type: 'sacrificed', player: p, uid: target!.uid, cardId: id, forCard: c.id });
+      ctx.destroy(target!, 'effect');
+      if (!ctx.over) ctx.mill(opponentOf(p), lvl, c.id);
+      if (!ctx.over) afterSacrifice(ctx, p, id, born);
+      break;
+    }
     case 'ritePassation': case 'ordreReleve': {
       const to = ctx.unitAt(t2!)!;
       ctx.moveLeader(target!, to, c.id);
@@ -993,6 +1055,19 @@ function afterSacrifice(ctx: Ctx, p: PlayerId, cardId: string, bornTurn: number)
   if (sacRes) { pl.resource += sacRes; ctx.emit({ type: 'resource', player: p, amount: sacRes, source: cardId }); }
   const perTurn = d.onSacrificedDemonMoralPerTurn as number | undefined; // Vaisseau de chair : 1 Moral par tour passé en jeu
   if (perTurn) { const n = perTurn * Math.max(0, ctx.s.turn - bornTurn); if (n) for (const x of ctx.units(p)) if (x.types.includes('Démon')) ctx.heal(x, 0, n, cardId); }
+  // Arbre des pendus : autant de soins que d'Élémentaux, chacun sur le régiment le plus blessé du moment.
+  const elems = ctx.units(p).filter(x => x.types.includes('Élémentaux')).length;
+  for (const tree of ctx.units(p)) {
+    const hp = card(tree.cardId).healOnOwnSacrificePerElemental as { end: number; mor: number } | undefined;
+    if (!hp || tree.brokenMorale) continue;
+    for (let k = 0; k < elems && !ctx.over; k++) {
+      let best: Unit | null = null, miss = 0;
+      for (const x of ctx.units(p)) { const m = (x.maxEnd - x.currentEnd) + (x.maxMor - x.currentMor) * 10; if (m > miss) { best = x; miss = m; } }
+      if (!best) break;
+      ctx.heal(best, hp.end, hp.mor, tree.cardId);
+    }
+  }
+  if (ctx.over) return;
   let res = 0, lass = 0;
   for (const x of ctx.units(p)) {
     const xd = card(x.cardId);
@@ -1027,4 +1102,19 @@ function afterSacrifice(ctx: Ctx, p: PlayerId, cardId: string, bornTurn: number)
 function sacrificedDraw(ctx: Ctx, p: PlayerId, cardId: string): void {
   const n = card(cardId).onSacrificedDraw as number | undefined;
   for (let i = 0; i < (n ?? 0) && !ctx.over; i++) ctx.draw(p, cardId);
+}
+
+/** Pisteuse des dunes : après l'action, les régiments du chasseur refont leur effet d'arrivée (une fois par Pisteuse). */
+export function processArrivalReplays(ctx: Ctx): void {
+  const todo = ctx.arrivalReplays.splice(0);
+  if (!todo.length) return;
+  ctx.replaying = true;
+  for (const r of todo) {
+    for (let k = 0; k < r.n && !ctx.over; k++) {
+      ctx.emit({ type: 'effect', key: 'pisteuse', player: r.p, cardId: 'pisteuse_dunes', data: {} });
+      for (const u of ctx.units(r.p)) { if (ctx.over) break; if (ctx.isAlive(u)) arrivalEffects(ctx, r.p, u, u.cardId); }
+    }
+  }
+  ctx.replaying = false;
+  ctx.arrivalReplays.length = 0; // une Proie détruite pendant le rejeu n'en relance pas
 }

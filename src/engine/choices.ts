@@ -73,6 +73,8 @@ function computeOptions(ctx: Ctx, c: PendingChoice): ChoiceOption[] {
       if (!top || Number(c.data.left) <= 0) return [];
       return [{ cardId: top, value: 1, label: `Garder ${cardName(top)} sur le dessus` }, { cardId: top, value: 0, label: `Défausser ${cardName(top)} (+1 lassitude)` }];
     }
+    case 'presage': // Présage des sables : les 3 cartes du dessus de la pioche adverse
+      return opp.deck.slice(0, 3).map((cardId, i) => ({ cardId, value: i, label: `Défausser ${cardName(cardId)}` }));
     case 'marchandAmes':
       return unique(opp.discard.filter(x => card(x).cardType === 'Regiment')).map(cardId => ({ cardId }));
     case 'placeControlled': {
@@ -291,6 +293,17 @@ export function resolveChoice(ctx: Ctx, index: number): string | null {
       ctx.gainLassitude(p, 1, c.source);
       const left = Number(c.data.left) - 1;
       if (left > 0 && !ctx.over) ctx.s.pending.unshift({ ...c, options: null, data: { ...c.data, left } });
+      break;
+    }
+    case 'presage': {
+      const q = p === 'A' ? 'B' : 'A';
+      const deck = ctx.player(q).deck;
+      const i = Number(o.value ?? 0);
+      if (deck[i] === undefined) break;
+      const id = deck.splice(i, 1)[0]!;
+      ctx.discard(q, id);
+      ctx.emit({ type: 'discarded', player: q, cardId: id, source: c.source });
+      ctx.razzia(q, 'deck');
       break;
     }
     case 'marchandAmes': {

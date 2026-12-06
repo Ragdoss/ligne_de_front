@@ -13,11 +13,15 @@ const N = Number(process.argv[2] ?? 2);
 const ACT = process.argv[3] === 'act2' ? 2 : 3;
 const fights2: { label: string; o: (k: number) => NodeOption }[] = [
   { label: 'Acte 2 : combat', o: k => ({ kind: 'combat', reward: 'or', deck: `a2:${['empire+elfe', 'elfe+demons', 'empire+demons', 'demons+nomades'][k % 4]}` }) },
+  { label: 'Acte 2 : Convergence', o: k => ({ kind: 'miniboss', boss: 'convergence', deck: `a2:${['empire+elfe', 'elfe+demons', 'empire+demons', 'demons+nomades'][k % 4]}` }) },
+  { label: 'Acte 2 : Geôlier', o: k => ({ kind: 'miniboss', boss: 'geolier', deck: `a2:${['empire+elfe', 'elfe+demons', 'empire+demons', 'demons+nomades'][k % 4]}` }) },
+  { label: 'Acte 2 : Percepteur', o: k => ({ kind: 'miniboss', boss: 'percepteur', deck: `a2:${['empire+elfe', 'elfe+demons', 'empire+demons', 'demons+nomades'][k % 4]}` }) },
   { label: 'Acte 2 : Titan de la Fracture', o: k => ({ kind: 'boss', titan: 'fracture', deck: `a2:${['empire+elfe', 'elfe+demons', 'empire+demons', 'demons+nomades'][k % 4]}` }) },
 ];
 const fights3: { label: string; o: (k: number) => NodeOption }[] = [
   { label: 'Combat', o: k => ({ kind: 'combat', reward: 'or', deck: `a3:${ACT3_DECKS[k % ACT3_DECKS.length]!.key}` }) },
   { label: 'Titan du Reflet', o: k => ({ kind: 'miniboss', boss: 'reflet', deck: `a3:${ACT3_DECKS[k % ACT3_DECKS.length]!.key}` }) },
+  { label: 'Famine', o: k => ({ kind: 'miniboss', boss: 'famine', deck: `a3:${ACT3_DECKS[k % ACT3_DECKS.length]!.key}` }) },
   { label: 'Titan de la Discorde', o: k => ({ kind: 'boss', titan: 'discorde', deck: `a3:${ACT3_DECKS[k % ACT3_DECKS.length]!.key}` }) },
 ];
 for (const f of ACT === 2 ? fights2 : fights3) {
@@ -33,7 +37,7 @@ for (const f of ACT === 2 ? fights2 : fights3) {
       for (let n = 0; n < 8000 && !s.over && s.turn <= 70; n++) {
         const r = applyAction(s, chooseAction(s));
         if (!r.ok) throw new Error(`${f.label} : ${r.error}`);
-        for (const e of r.events as GameEvent[]) if (e.type === 'effect' && ['controlUntilBroken', 'controlMind', 'controlKept', 'refletCopy', 'controlReturned'].includes(e.key)) fx[e.key] = (fx[e.key] ?? 0) + 1;
+        for (const e of r.events as GameEvent[]) if (e.type === 'effect' && ['controlUntilBroken', 'controlMind', 'controlKept', 'refletCopy', 'controlReturned', 'geolierCapture', 'geolierFreed', 'tributeEscaped', 'famineFed'].includes(e.key)) fx[e.key] = (fx[e.key] ?? 0) + 1;
         s = r.state;
       }
       games++; turns += s.turn;

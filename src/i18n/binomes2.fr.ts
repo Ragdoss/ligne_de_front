@@ -1,0 +1,21 @@
+// Textes des binômes de décembre 2026 (src/data/binomes2.ts).
+export const BINOMES2_TEXT_FR: Record<string, { name: string; desc: string }> = {
+  fauconnier_marche: { name: 'Fauconnier de la Marche', desc: 'Empire et Elfes. Quand tu joues un Leader sur un de tes régiments, le régiment adverse en face de lui devient la Proie.' },
+  hymne_ligne: { name: 'Hymne de la Ligne', desc: 'Empire et Elfes. Chacun de tes régiments regagne 5 END par voisin sur sa ligne. Si c’est ta 2e Tactique du tour (ou plus), ils regagnent aussi 1 Moral.' },
+  intendante_sources: { name: 'Intendante des sources', desc: 'Empire et Elfes : porteur Empire ou Elfe. Quand le porteur regagne de l’END, ses voisins sur sa ligne regagnent autant d’END.' },
+  conscrits_pacte: { name: 'Conscrits du Pacte', desc: 'Empire et Démons. Formation : +5 ATK par régiment Empire voisin sur sa ligne. S’il est sacrifié, le Démon invoqué garde ce bonus de façon permanente.' },
+  chapelain_banniere: { name: 'Chapelain de la Bannière noire', desc: 'Empire et Démons : porteur Empire ou Démon. Chaque fois que tu gagnes de la lassitude par l’effet d’une carte, tes régiments porteurs d’un Leader regagnent 1 Moral. Si le porteur sert de sacrifice, le Démon invoqué devient aussi Empire.' },
+  serment_sang: { name: 'Serment de sang', desc: 'Empire et Démons. Tu gagnes 2 lassitude. Le Leader d’un de tes régiments passe sur un autre de tes régiments sans Leader, qui gagne Effrayant 1 de façon permanente.' },
+  sergent_oasis: { name: 'Sergent des oasis', desc: 'Empire et Nomades. À son arrivée, si tu contrôles un régiment porteur d’un Leader, l’adversaire défausse la carte du dessus de sa pioche.' },
+  escadron_sables: { name: 'Escadron des sables', desc: 'Empire et Nomades. Formation : tes régiments Montés voisins sur sa ligne gagnent Pillage 1.' },
+  ordre_requisition: { name: 'Ordre de réquisition', desc: 'Empire et Nomades. L’adversaire défausse la carte du dessus de sa pioche par régiment porteur d’un Leader que tu contrôles (3 au plus).' },
+  pousse_abime: { name: 'Pousse de l’Abîme', desc: 'Elfes et Démons. Croissance : au début de chacun de tes tours, il gagne +1 niveau ; s’il devait passer au niveau 6, il gagne Minions à la place.' },
+  arbre_pendus: { name: 'Arbre des pendus', desc: 'Elfes et Démons. Chaque fois qu’un de tes régiments est sacrifié, ton régiment le plus blessé regagne 10 END et 1 Moral, autant de fois que tu contrôles d’Élémentaux.' },
+  oracle_epines: { name: 'Oracle des épines', desc: 'Elfes et Démons. Chaque fois que tu gagnes de la lassitude par l’effet d’une carte, la prochaine Tactique que tu joues ce tour-ci coûte 1 de moins. Si la réduction dépasse son coût, tu pioches 1 carte.' },
+  rabatteur_oasis: { name: 'Rabatteur des oasis', desc: 'Elfes et Nomades. À son arrivée, le régiment adverse au Moral le plus bas devient la Proie et l’adversaire défausse la carte du dessus de sa pioche.' },
+  pisteuse_dunes: { name: 'Pisteuse des dunes', desc: 'Elfes et Nomades. Quand la Proie est détruite, tous tes régiments refont leur effet d’arrivée en jeu.' },
+  presage_sables: { name: 'Présage des sables', desc: 'Elfes et Nomades. Regarde les 3 cartes du dessus de la pioche adverse et mets-en une dans sa défausse. Si c’est ta 2e Tactique du tour (ou plus), mets-les toutes les trois.' },
+  offrande_desert: { name: 'Offrande au désert', desc: 'Démons et Nomades. Sacrifie un de tes régiments : l’adversaire défausse autant de cartes du dessus de sa pioche que son niveau.' },
+  djinn_pactes: { name: 'Djinn des pactes', desc: 'Démons et Nomades. Durée de vie 4 tours. Chaque fois que tu gagnes de la lassitude par l’effet d’une carte, l’adversaire défausse la carte du dessus de sa pioche.' },
+  basilic_charniers: { name: 'Basilic des charniers', desc: 'Démons et Nomades. Sacrifice niveau 1+. À son arrivée, il rejoue l’effet d’arrivée du régiment sacrifié.' },
+};

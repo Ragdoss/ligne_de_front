@@ -37,7 +37,9 @@ export interface BoardProps {
 type Pv = { end: number; mor: number; dead: boolean };
 function UnitCard({ u, ctx, highlight, faded, pv, onHover, side, bubbles }: { u: Unit; ctx: Ctx; highlight: Highlight | null; faded: boolean; pv?: Pv; onHover?: (id: string | null, x?: number, owner?: PlayerId) => void; side: PlayerId; bubbles?: Bubble[] }) {
   // Propriétaire de la carte (pour son art) : celui qui l'a jouée, même si elle est empruntée.
-  const owner: PlayerId = u.borrowed?.owner ?? side;
+  const owner: PlayerId = u.captive ?? u.borrowed?.owner ?? side;
+  // Captif du Geôlier (roguelite) : on montre la carte d'origine.
+  const shown = u.captiveOf ?? u.cardId;
   const leaderOwner: PlayerId = u.leader && card(u.leader).targetsEnemy ? (owner === 'A' ? 'B' : 'A') : owner;
   const d = card(u.cardId);
   const atk = ctx.effectiveAtk(u), arm = ctx.effectiveArm(u), ini = ctx.effectiveIni(u);
@@ -55,11 +57,11 @@ function UnitCard({ u, ctx, highlight, faded, pv, onHover, side, bubbles }: { u:
   // Œuf : tours restants avant l'éclosion (le compteur avance au début de chaque tour de son contrôleur).
   const hatch = d.hatchesInto ? Math.max(1, ((d.hatchTurns as number | undefined) ?? 3) - (u.counter ?? 0)) : 0;
   const flags = [u.justDeployed && !u.arrivesReady ? 'déploiement' : '', u.stunned ? 'sonné' : '', u.pactShield ? 'pacte' : ''].filter(Boolean);
-  const tip = `${cardName(u.cardId)}${u.leader ? ` + ${cardName(u.leader)}` : ''}\n${cardDesc(u.cardId)}${u.leader ? `\n${cardName(u.leader)} : ${cardDesc(u.leader)}` : ''}`;
+  const tip = `${cardName(shown)}${u.captive ? ' (captif)' : ''}${u.leader ? ` + ${cardName(u.leader)}` : ''}\n${u.captive ? cardDesc(u.cardId) : cardDesc(shown)}${u.leader ? `\n${cardName(u.leader)} : ${cardDesc(u.leader)}` : ''}`;
   const base = (k: 'atk' | 'arm' | 'ini', v: number) => (v > ((k === 'atk' ? u.baseAtk : k === 'arm' ? u.baseArm : u.ini)) ? ' up' : v < (k === 'atk' ? u.baseAtk : k === 'arm' ? u.baseArm : u.ini) ? ' down' : '');
   return (
-    <div className={cls.join(' ')} data-uid={u.uid} title={tip} onMouseEnter={e => onHover?.(u.cardId, e.clientX, owner)} onMouseLeave={() => onHover?.(null)}>
-      <ArtBackdrop id={u.cardId} variant={artKeyFor(u.cardId, owner)} />
+    <div className={cls.join(' ')} data-uid={u.uid} title={tip} onMouseEnter={e => onHover?.(shown, e.clientX, owner)} onMouseLeave={() => onHover?.(null)}>
+      <ArtBackdrop id={shown} variant={artKeyFor(shown, owner)} />
       <div className="u-top">
         <span className={`u-atk${base('atk', atk)}`} title="Attaque"><b>{atk}</b><i>ATK</i></span>
         <span className="u-lvl" title={`Niveau ${u.niveau}`}>{levelLabel(u.niveau)}</span>
@@ -78,7 +80,7 @@ function UnitCard({ u, ctx, highlight, faded, pv, onHover, side, bubbles }: { u:
         </div>
       ) : null}
       <div className="u-low">
-        <div className="u-name">{cardName(u.cardId)}{u.brokenMorale && <em className="u-broken"> · brisé</em>}</div>
+        <div className="u-name">{cardName(shown)}{u.captive && <em className="u-broken"> · captif</em>}{u.brokenMorale && <em className="u-broken"> · brisé</em>}</div>
         {(kws.length > 0 || kept.length > 0 || flags.length > 0 || u.vieTours !== null) && (
           <div className="u-kw">
             {kws.length > 0 && <s className={u.brokenMorale ? '' : 'kw-on'} title={u.brokenMorale ? 'Moral brisé : mots-clés perdus' : undefined}>{kws.join(' · ')}</s>}

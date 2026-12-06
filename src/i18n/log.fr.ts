@@ -54,7 +54,8 @@ export function formatEvent(e: GameEvent, names: Record<PlayerId, string> = { A:
       return e.loser
         ? `Moral total — ${n('A')} ${e.totals.A}, ${n('B')} ${e.totals.B} : ${n(e.loser)} gagne ${e.amount} point(s) de lassitude.`
         : `Moral total égal (${e.totals.A}) : aucune lassitude.`;
-    case 'resource': return `${n(e.player)} gagne ${e.amount} ressource(s) (${e.source === 'paysans' ? 'Paysans' : e.source === 'generator' ? 'régiments générateurs' : e.source === 'scenario' ? 'scénario' : cardName(e.source)}).`;
+    case 'resource': if (e.amount < 0) return `${n(e.player)} perd ${-e.amount} ressource(s) (${e.source === 'penalty' ? 'pénalité' : cardName(e.source)}).`;
+      return `${n(e.player)} gagne ${e.amount} ressource(s) (${e.source === 'paysans' ? 'Paysans' : e.source === 'generator' ? 'régiments générateurs' : e.source === 'scenario' ? 'scénario' : cardName(e.source)}).`;
     case 'draw': return e.source === 'turn' ? null : `${n(e.player)} pioche ${cardName(e.cardId)} (${srcName(e.source)}).`;
     case 'generated': return `${cardName(e.cardId)} est créé dans la main de ${n(e.player)} (${cardName(e.source)}).`;
     case 'returnedToHand': return `${cardName(e.cardId)} retourne dans la main de ${n(e.player)}.`;
@@ -85,9 +86,17 @@ export function formatEvent(e: GameEvent, names: Record<PlayerId, string> = { A:
         controlUntilBroken: `${cardName(e.cardId)} : ${n(e.player)} prend le contrôle de ${cardName(String(e.data?.target ?? ''))} jusqu’à ce que son Moral se brise.`,
         controlMind: `${cardName(e.cardId)} : ${n(e.player)} prend le contrôle de ${cardName(String(e.data?.target ?? ''))} tant que le Modifieur reste en jeu.`,
         discordeHit: `${cardName(e.cardId)} frappe le Titan de la Discorde (${e.data?.n ?? 1}/${e.data?.of ?? 3})${Number(e.data?.n ?? 0) >= Number(e.data?.of ?? 3) ? ' : il va changer de camp !' : '.'}`,
+        geolierCapture: `Le Geôlier capture ${cardName(e.cardId)}.`,
+        geolierFreed: `${cardName(e.cardId)} est libéré : la carte revient dans la main de ${n(e.player)}.`,
+        tributeEscaped: `Le Chariot du tribut a quitté le terrain : le Percepteur emporte son dû.`,
+        famineFed: `La Famine se nourrit de ${e.data?.n ?? 1} régiment(s) défaussé(s) : elle grandit.`,
         refletCopy: `Titan du Reflet : une copie de ${cardName(e.cardId)} apparaît en face.`,
         voileMirage: `${cardName(e.cardId)} gagne Mirage ${e.data?.n ?? 1}.`,
         razzia: `Razzia : ${n(e.player)} fait défausser une carte de plus.`,
+        oracle: `Oracle des épines : la prochaine Tactique de ${n(e.player)} ce tour-ci coûte ${e.data?.n ?? 1} de moins.`,
+        growthLevel: `${cardName(e.cardId)} grandit : niveau ${e.data?.niveau ?? ''}.`,
+        growthMinions: `${cardName(e.cardId)} a fini de grandir : il gagne Minions.`,
+        pisteuse: `Pisteuse des dunes : la Proie est tombée, les régiments de ${n(e.player)} refont leur effet d’arrivée.`,
         controlDiscarded: `${cardName(e.cardId)} : aucune case libre, ${cardName(String(e.data?.target ?? ''))} part dans la défausse de son propriétaire.`,
         controlLost: `${cardName(e.cardId)} ne trouve pas de place pour revenir : il part en défausse.`,
         mirage: `Mirage : l’attaque de ${cardName(String(e.data?.attacker ?? ''))} contre ${cardName(e.cardId)} frappe le vide.`,

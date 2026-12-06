@@ -68,7 +68,11 @@ export class Ctx {
   }
   /** Combat en cours : régiments qui ont déjà attaqué (Prime). null hors combat. */
   combatAttacked: Set<number> | null = null;
-  emit(e: GameEvent): void { this.events.push(e); if (recorder) recorder.push(structuredClone(this.s)); }
+  emit(e: GameEvent): void {
+    if (e.type === 'sacrificed') this.lastSacrificed = e.uid; // Geôlier : un régiment sacrifié n'est pas capturé
+    this.events.push(e); if (recorder) recorder.push(structuredClone(this.s));
+  }
+  private lastSacrificed = -1;
   get over(): boolean { return this.s.over !== null; }
   player(p: PlayerId): PlayerState { return this.s.players[p]; }
 
@@ -566,6 +570,9 @@ export class Ctx {
       for (const e of [...b.avant, ...b.arriere]) if (e && (!t || e.currentEnd > t.currentEnd)) t = e;
       this.setPrey(hunter, t, 'seigneure_chasse');
     }
+    // Pisteuse des dunes : tous les régiments du chasseur refont leur effet d'arrivée (après l'action, voir play.ts).
+    const pist = this.units(hunter).filter(x => !x.brokenMorale && card(x.cardId).replayArrivalsOnPreyDeath).length;
+    if (pist && !this.replaying) this.arrivalReplays.push({ p: hunter, n: pist });
     // Chasseresse damnée : chaque Proie détruite recule la défaite par lassitude de son chasseur (06/12/2026 : au lieu de
     // retirer de la lassitude, comme la Dryade corrompue).
     const more = this.units(hunter).reduce((n, x) => n + (x.brokenMorale ? 0 : ((card(x.cardId).preyDeathDefeatLimit as number | undefined) ?? 0)), 0);
@@ -675,6 +682,11 @@ export class Ctx {
     }
     if (gEnd || gMor) this.emit({ type: 'heal', uid: u.uid, cardId: u.cardId, end: gEnd, mor: gMor, source });
     this.dryadBonus(u, gEnd, gMor);
+    // Intendante des sources : le soin du porteur se propage à ses voisins de ligne (un soin propagé ne se propage pas).
+    if (gEnd > 0 && source !== 'intendante_sources' && u.leader && card(u.leader).healSpreadsToRow) {
+      const r = this.slotOf(u.uid);
+      if (r) for (const n of this.rowNeighbors(r)) this.heal(n, gEnd, 0, 'intendante_sources');
+    }
     if (gEnd > 0) {
       const owner = this.player(u.controller);
       const veil = this.units(u.controller).find(x => x.leader && card(x.leader).lassitudePerHealStep);
@@ -695,6 +707,34 @@ export class Ctx {
     return this.s.scenario?.fracture?.victim === p && this.s.active === p && this.s.turn % 2 === 1;
   }
   /** Malus définitif pour la run sur un exemplaire de carte (cumulé). */
+  /** Geôlier : le régiment détruit devient un captif chez le Geôlier (même rangée si possible). false : pas de capture. */
+  capture(u: Unit, ref: SlotRef): boolean {
+    const g = this.s.scenario?.geolier;
+    const owner = u.borrowed?.owner ?? u.owner ?? u.controller;
+    if (!g || this.over || owner !== g.victim || u.controller !== g.victim || this.lastSacrificed === u.uid) return false;
+    const b = this.player(g.pid).board;
+    const zones: ('avant' | 'arriere')[] = ref.zone === 'arriere' ? ['arriere', 'avant'] : ['avant', 'arriere'];
+    let at: { zone: 'avant' | 'arriere'; idx: number } | null = null;
+    for (const zone of zones) {
+      if (at) break;
+      const row = b[zone];
+      let best = -1, dist = 99;
+      row.forEach((x, i) => { if (!x && Math.abs(i - ref.idx) < dist) { dist = Math.abs(i - ref.idx); best = i; } });
+      if (best >= 0) at = { zone, idx: best };
+    }
+    if (!at) return false;
+    const src = card(u.cardId);
+    const c = this.makeUnit(g.token, g.pid, true);
+    c.justDeployed = false;
+    c.captiveOf = u.cardId; c.captive = g.victim;
+    c.niveau = src.niveau;
+    c.maxEnd = Math.max(1, (src.end as number | undefined) ?? 1); c.currentEnd = c.maxEnd;
+    c.baseArm = (src.arm as number | undefined) ?? 0; c.ini = (src.ini as number | undefined) ?? 0;
+    c.maxMor = Math.max(1, src.niveau); c.currentMor = c.maxMor;
+    b[at.zone][at.idx] = c;
+    this.emit({ type: 'effect', key: 'geolierCapture', player: g.victim, cardId: u.cardId, data: { zone: at.zone, idx: at.idx } });
+    return true;
+  }
   permaDebuff(owner: PlayerId, cardId: string, mod: import('./types').RunMod): void {
     const all = (this.s.runMods ??= {});
     const cur = (all[cardId] ??= {});
@@ -722,6 +762,19 @@ export class Ctx {
         if (v && !x.brokenMorale) x.tempAtk += v;
       }
       this.pactDraw(p, false);
+      // Binômes (décembre 2026) : Chapelain de la Bannière noire, Oracle des épines, Djinn des pactes.
+      const chap = this.units(p).filter(x => x.leader && !x.brokenMorale && card(x.leader).moralToCarriersOnCardLassitude).length;
+      if (chap && !this.over) for (const x of this.units(p)) if (x.leader) this.heal(x, 0, chap, 'chapelain_banniere');
+      const orc = this.units(p).filter(x => !x.brokenMorale && card(x.cardId).tacticDiscountOnCardLassitude).length;
+      if (orc) {
+        const m = this.turnMarker();
+        const o = pl.oracle && pl.oracle.marker === m ? pl.oracle : { marker: m, n: 0 };
+        o.n += orc;
+        pl.oracle = o;
+        this.emit({ type: 'effect', key: 'oracle', player: p, cardId: 'oracle_epines', data: { n: o.n } });
+      }
+      const dj = this.units(p).filter(x => !x.brokenMorale && card(x.cardId).millOnCardLassitude).length;
+      if (dj && !this.over) this.mill(opponentOf(p), dj, 'djinn_pactes');
     }
   }
   /** Maître des pactes : la première fois à chaque tour (lassitude gagnée par une carte, ou sacrifice), pioche 1 carte. */
@@ -741,6 +794,9 @@ export class Ctx {
     if (res && !this.over) { pl.resource += res; this.emit({ type: 'resource', player: p, amount: res, source: pact.leader! }); }
   }
   private inPact = false;
+  /** Pisteuse des dunes : rejeux d'arrivée à faire après l'action ; pendant un rejeu, une Proie détruite n'en relance pas. */
+  arrivalReplays: { p: PlayerId; n: number }[] = [];
+  replaying = false;
   /** Sérénité de la Forêt, Dryade corrompue : la défaite par lassitude arrive `n` points plus tard pour `p`. */
   raiseDefeatLimit(p: PlayerId, n: number, source: string): void {
     if (n <= 0 || !Number.isFinite(this.s.config.defeatLassitude[p])) return;
@@ -919,6 +975,13 @@ export class Ctx {
     const relayTo = u.leader && card(u.leader).relayOnCarrierDeath
       ? this.neighbors(ref).find(n => n.types.includes('Empire') && !n.leader && n.controller === p) ?? null : null;
     this.setAt(ref, null);
+    // Geôlier : un captif détruit est libéré, sa carte revient dans la main de son camp (rien d'autre ne se déclenche).
+    if (u.captive && u.captiveOf) {
+      this.emit({ type: 'destroyed', player: p, uid: u.uid, cardId: u.cardId, cause, lassitude: 0 });
+      this.addToHand(u.captive, u.captiveOf);
+      this.emit({ type: 'effect', key: 'geolierFreed', player: u.captive, cardId: u.captiveOf, data: {} });
+      return;
+    }
     const def = card(u.cardId);
     const minion = u.keywords.includes('Minions');
     // Seigneure de la chasse : un régiment adverse au Moral brisé détruit coûte de la lassitude à son camp.
@@ -940,7 +1003,7 @@ export class Ctx {
     }
     if (!minion) this.gainLassitude(p, u.niveau, 'destroyed');
     if (u.prey && !this.over) this.onPreyDestroyed(u, killer, u.brokenMorale && !minion);
-    if (!u.isToken) this.discard(u.borrowed?.owner ?? u.owner ?? p, u.cardId); // un régiment volé retourne dans la défausse de son propriétaire
+    if (!u.isToken && !this.capture(u, ref)) this.discard(u.borrowed?.owner ?? u.owner ?? p, u.cardId); // un régiment volé retourne dans la défausse de son propriétaire
     if (relayTo && this.isAlive(relayTo)) {
       const lid = u.leader!;
       this.moveLeader(u, relayTo, lid);

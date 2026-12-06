@@ -53,6 +53,9 @@ export function scenarioTurnStart(ctx: Ctx, p: PlayerId): void {
   glissement(ctx, p);
   if (ctx.over) return;
   if (sc.fragments?.pid === p) spawnFragments(ctx);
+  percepteurTax(ctx, p);
+  famine(ctx, p);
+  if (ctx.over) return;
   if (sc.fracture?.victim === p) ctx.emit({ type: 'effect', key: ctx.fractured(p) ? 'fracture' : 'stable', player: p, cardId: '' });
   // Flèche de chasse : sans Proie désignée, le régiment adverse au Moral le plus bas devient la Proie.
   if (ctx.player(p).huntArrow) {
@@ -111,6 +114,40 @@ export function spawnFragments(ctx: Ctx): void {
   u.justDeployed = false;
   pl.board[at.zone][at.idx] = u;
   ctx.emit({ type: 'effect', key: 'fragment', player: f.pid, cardId: f.cardId, data: { zone: at.zone, idx: at.idx } });
+}
+
+/** Percepteur : tant que le chariot du tribut roule, sa victime paie au début de chacun de ses tours. */
+function percepteurTax(ctx: Ctx, p: PlayerId): void {
+  const t = ctx.s.scenario?.percepteur;
+  if (!t || t.victim !== p) return;
+  if (!ctx.units(t.pid).some(u => u.cardId === t.wagon)) return;
+  const pl = ctx.player(p);
+  const lost = Math.min(pl.resource, t.tax);
+  if (!lost) return;
+  pl.resource -= lost;
+  ctx.emit({ type: 'resource', player: p, amount: -lost, source: t.wagon });
+}
+
+/** Famine : au début de son tour, la victime défausse le dessus de sa pioche ; chaque régiment défaussé nourrit le Titan
+ *  et reste affaibli pour la run. */
+function famine(ctx: Ctx, p: PlayerId): void {
+  const f = ctx.s.scenario?.famine;
+  if (!f || f.pid !== p) return;
+  const titan = ctx.units(p).find(u => u.cardId === f.titan);
+  if (!titan) return;
+  const deck = ctx.player(f.victim).deck;
+  const top = deck.slice(0, f.mill);
+  const n = ctx.mill(f.victim, f.mill, f.titan, true);
+  let fed = 0;
+  for (const id of top.slice(0, n)) {
+    if (card(id).cardType !== 'Regiment') continue;
+    fed++;
+    ctx.permaDebuff(f.victim, id, { end: -5, mor: -1 });
+  }
+  if (fed && ctx.isAlive(titan)) {
+    titan.baseAtk += 5 * fed; titan.maxEnd += 10 * fed; titan.currentEnd += 10 * fed;
+    ctx.emit({ type: 'effect', key: 'famineFed', player: p, cardId: f.titan, data: { n: fed } });
+  }
 }
 
 /** Titan du Glissement : au début du tour adverse, les régiments de la victime glissent d'une case vers la droite. */
@@ -184,6 +221,11 @@ function moveConvoy(ctx: Ctx, p: PlayerId): void {
   const to = from + 1;
   if (to >= row.length) {
     row[from] = null;
+    if (sc.percepteur?.wagon === cv.cardId) { // Percepteur : le tribut est parti, la partie continue (malus de run)
+      sc.tributeEscaped = true;
+      ctx.emit({ type: 'effect', key: 'tributeEscaped', player: p, cardId: cv.cardId });
+      return;
+    }
     ctx.emit({ type: 'effect', key: 'convoyArrived', player: p, cardId: cv.cardId });
     ctx.endGame(p, 'convoyArrived');
     return;

@@ -2,7 +2,7 @@
 
 import { Ctx, card } from './ctx';
 import { activateChoices, resolveChoice } from './choices';
-import { targetedCost, cardCost, handCardDef, playCard, targetCount, unplayableReason, validFirstTarget, validSecondTarget } from './play';
+import { processArrivalReplays, targetedCost, cardCost, handCardDef, playCard, targetCount, unplayableReason, validFirstTarget, validSecondTarget } from './play';
 import { seedFrom } from './rng';
 import { applyScenarioStart } from './scenario';
 import { endTurn } from './turn';
@@ -71,8 +71,8 @@ export function createGame(setup: GameSetup): GameState {
   s.players.A = newPlayer(ctx, 'A', setup.A);
   s.players.B = newPlayer(ctx, 'B', setup.B);
   if (setup.scenario) {
-    const { events, convoy, moralCheckLostResource, weather, alarm, ease, glissement, fragments, fracture, fractureBoss, discorde, reflet } = setup.scenario;
-    s.scenario = { events: events ?? [], convoy, moralCheckLostResource, weather, alarm, ease, glissement, fragments, fracture, fractureBoss, discorde, reflet, fired: [], convoyHold: 0, alarmRaised: false, alarmDone: false, liberated: 0 };
+    const { events, convoy, moralCheckLostResource, weather, alarm, ease, glissement, fragments, fracture, fractureBoss, discorde, reflet, geolier, percepteur, famine } = setup.scenario;
+    s.scenario = { events: events ?? [], convoy, moralCheckLostResource, weather, alarm, ease, glissement, fragments, fracture, fractureBoss, discorde, reflet, geolier, percepteur, famine, fired: [], convoyHold: 0, alarmRaised: false, alarmDone: false, liberated: 0 };
     applyScenarioStart(ctx, setup.scenario);
   }
   return s;
@@ -92,6 +92,7 @@ export function applyAction(state: GameState, action: Action): ActionResult {
     case 'play': err = ctx.deferDeaths(() => playCard(ctx, s.active, action.handUid, action.target, action.target2)); break;
   }
   if (err) return { ok: false, error: err };
+  processArrivalReplays(ctx); // Pisteuse des dunes
   ctx.settleControl(); // régiments pris à rendre (Moral brisé, Modifieur parti), passages chez le Titan de la Discorde
   activateChoices(ctx);
   return { ok: true, state: s, events: ctx.events };

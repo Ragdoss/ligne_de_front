@@ -7,6 +7,7 @@ import { COLLECTIBLE } from '../profile/profile';
 import { CARDS } from '../data/cards';
 import { registerTitanCards } from '../data/titans';
 import { CARD_TEXT_FR } from '../i18n/cards.fr';
+const cardName = (id: string): string => CARD_TEXT_FR[id]?.name ?? id;
 import { nextRandom, seedFrom } from '../engine/rng';
 import type { CardDef, Faction, GameState, RunMod } from '../engine/types';
 import { DEFAULT_LEVEL_THRESHOLDS, type GameSetup } from '../engine/game';
@@ -102,7 +103,7 @@ export type NodeOption =
   | { kind: 'marche' }
   | { kind: 'boss'; deck: string; titan?: 'glissement' | 'fracture' | 'discorde' };
 /** Mini-boss de l'acte 1 : l'Essence de la réalité ou les Fragments de réalité (le même pendant tout l'acte). */
-export type MiniBossId = 'essence' | 'fragments' | 'fracture' | 'convergence' | 'reflet';
+export type MiniBossId = 'essence' | 'fragments' | 'fracture' | 'convergence' | 'reflet' | 'geolier' | 'percepteur' | 'famine';
 export type EventId = 'camp' | 'entrainement' | 'fontaine' | 'bazar' | 'chantier' | 'ville';
 export type CardPurpose = 'retirer' | 'ameliorer' | 'humain' | 'elfe' | 'garde' | 'ville';
 /** Étapes à résoudre avant de choisir le nœud suivant. */
@@ -284,10 +285,10 @@ const actDeckOf = (key: string): { act: number; deck: Act2Deck } | undefined => 
 /** Le mini-boss de l'acte : tiré une fois pour l'acte (même mini-boss, même deck à chaque proposition). */
 export function miniBossFor(run: RunState): NodeOption {
   const r = rng(`${run.seed}|${run.act}|miniboss`);
-  // Acte 3 : le Titan du Reflet (Nathan, 21/11/2026).
-  if (run.act >= 3) return { kind: 'miniboss', boss: 'reflet', deck: actDeckKey(r, 3) };
-  // Acte 2 : la Convergence (les trois mini-boss de l'acte 1 à la fois) ; deux autres viendront.
-  if (run.act >= 2) return { kind: 'miniboss', boss: 'convergence', deck: `a2:${pickOne(r, ACT2_DECKS).key}` };
+  // Acte 3 : le Titan du Reflet (Nathan, 21/11/2026) ou la Famine (06/12/2026).
+  if (run.act >= 3) return { kind: 'miniboss', boss: pickOne(r, ['reflet', 'famine'] as const), deck: actDeckKey(r, 3) };
+  // Acte 2 : la Convergence (les trois mini-boss de l'acte 1 à la fois), le Geôlier ou le Percepteur (06/12/2026).
+  if (run.act >= 2) return { kind: 'miniboss', boss: pickOne(r, ['convergence', 'geolier', 'percepteur'] as const), deck: `a2:${pickOne(r, ACT2_DECKS).key}` };
   const boss = pickOne(r, ['essence', 'fragments', 'fracture'] as const);
   return { kind: 'miniboss', boss, deck: pickOne(r, MINIBOSS_DECKS) };
 }
@@ -366,6 +367,8 @@ export function fight(run: RunState, o: NodeOption, seed: string | number): { sc
     A: { faction: championOf(run.champion).faction, label: `Armée d’${shortName(run.champion)}`, ai: false },
     B: { faction: e.faction, label: e.label, deckList: e.deck, ai: true },
     defeatLassitude: { A: lim, B: enemyLim },
+    // L'ordinateur qui commence sans régiment abordable (niveau 2, 2 ressources, tout à 3) ne perd pas dès son 1er tour (06/12/2026).
+    noRegimentDefeatFromTurn: { B: 2 },
   };
   let sc: CampaignScenario;
   if (kind === 'combat') {
@@ -390,6 +393,22 @@ export function fight(run: RunState, o: NodeOption, seed: string | number): { sc
       intro: [{ who: '', text: 'Le champ de bataille se couvre d’un miroir immense. Chaque soldat qui s’avance y voit son double lui faire face.' }],
       B: { ...base.B, start: { isole: 'titan_reflet' } },
       mustSurvive: { B: 'titan_reflet' }, noRegimentDefeatFromTurn: { B: NEVER } };
+  } else if (kind === 'miniboss' && (o as { boss?: MiniBossId }).boss === 'geolier') {
+    sc = { ...base, title: `Acte ${run.act} — Mini-boss : le Geôlier`,
+      deckRules: { min: 0, text: 'Chacun de tes régiments détruit (hors jetons et sacrifices) devient un captif chez l’adversaire, sur une case libre : il garde son END, son Moral vaut son niveau, il n’attaque pas et ne compte pas dans le Moral total. Détruis un captif pour le libérer : sa carte revient dans ta main. Les régiments encore captifs à la fin du combat quittent ton deck pour le reste de la run.' },
+      intro: [{ who: '', text: 'Des chaînes cliquettent derrière les lignes adverses. Le Geôlier des Titans ne tue pas : il garde.' }] };
+  } else if (kind === 'miniboss' && (o as { boss?: MiniBossId }).boss === 'percepteur') {
+    sc = { ...base, title: `Acte ${run.act} — Mini-boss : le Percepteur`,
+      deckRules: { min: 0, text: 'Le Chariot du tribut (arrière 1 adverse) avance d’une case vers la droite tous les 2 tours. Tant qu’il roule, tu perds 1 ressource au début de chacun de tes tours. S’il sort du terrain, le combat continue, mais tous tes Leaders et tes 3 cartes les plus chères coûteront 1 de plus pour le reste de la run.' },
+      intro: [{ who: '', text: 'Le Percepteur des Titans lève l’impôt sur chaque armée qui passe. Son chariot est déjà lourd.' }],
+      B: { ...base.B, start: { arriere: { '0': 'chariot_tribut' } } },
+      convoy: { cardId: 'chariot_tribut', pid: 'B', firstTurn: 2, every: 2 } };
+  } else if (kind === 'miniboss' && (o as { boss?: MiniBossId }).boss === 'famine') {
+    sc = { ...base, title: `Acte ${run.act} — Mini-boss : la Famine`,
+      deckRules: { min: 0, text: 'Au début de chaque tour du Titan de la Famine (arrière 2 adverse), tu défausses les 2 cartes du dessus de ta pioche. Chaque régiment ainsi défaussé le nourrit (+5 ATK, +10 END) et perd définitivement 5 END et 1 Moral pour la run. Détruire le Titan donne la victoire ; les victoires habituelles restent possibles.' },
+      intro: [{ who: '', text: 'Les greniers sont vides, les puits sont secs. Quelque chose d’immense se nourrit de ce qui manque à ton armée.' }],
+      B: { ...base.B, start: { arriere: { '1': 'titan_famine' } } },
+      mustSurvive: { B: 'titan_famine' } };
   } else if (kind === 'miniboss') {
     sc = { ...base, title: `Acte ${run.act} — Mini-boss : l’Essence de la réalité`,
       deckRules: { min: 0, text: 'Ton Essence de la réalité (arrière) use définitivement tes régiments chaque fois qu’elle est attaquée. L’adversaire commence.' },
@@ -463,6 +482,9 @@ export function fight(run: RunState, o: NodeOption, seed: string | number): { sc
     ...(kind === 'boss' && run.act === 2 ? { fractureBoss: { pid: 'B' as const, titan: 'titan_fracture', shards: ['titan_eclat_vif', 'titan_eclat_massif'] } } : {}),
     ...(kind === 'boss' && run.act >= 3 ? { discorde: { pid: 'B' as const, titan: 'titan_discorde', switchAt: 3 } } : {}),
     ...(kind === 'miniboss' && mb === 'reflet' ? { reflet: { pid: 'B' as const, pct: 75 } } : {}),
+    ...(kind === 'miniboss' && mb === 'geolier' ? { geolier: { victim: 'A' as const, pid: 'B' as const, token: 'captif_geolier' } } : {}),
+    ...(kind === 'miniboss' && mb === 'percepteur' ? { percepteur: { victim: 'A' as const, pid: 'B' as const, wagon: 'chariot_tribut', tax: 1 } } : {}),
+    ...(kind === 'miniboss' && mb === 'famine' ? { famine: { victim: 'A' as const, pid: 'B' as const, titan: 'titan_famine', mill: 2 } } : {}),
     ...(kind === 'miniboss' && ['fragments', 'convergence'].includes(mb) ? { fragments: { pid: 'B' as const, cardId: 'fragment_realite', max: 2 } } : {}),
     ...(kind === 'miniboss' && ['fracture', 'convergence'].includes(mb) ? { fracture: { victim: 'A' as const } } : {}) };
   // Niveaux d'avance du joueur (règle « niveau ») : l'adversaire reçoit un renfort neutre (Minions) dès le départ.
@@ -564,6 +586,23 @@ export function afterFight(run: RunState, g: GameState): RunState {
     if (etd.length) steps.push({ kind: 'etendard', choices: etd });
   } else if (o.kind === 'miniboss') {
     next.miniBossDone = true;
+    // Geôlier : les régiments encore captifs quittent le deck de la run.
+    if (o.boss === 'geolier') {
+      const held = [...g.players.B.board.avant, ...g.players.B.board.arriere].filter(u => u?.captive === 'A' && u.captiveOf).map(u => u!.captiveOf!);
+      for (const id of held) {
+        const rc = next.deck.find(c => variantId(c) === id);
+        if (rc) { next.deck = next.deck.filter(c => c !== rc); lines.push(`${cardName(rc.id)} reste aux mains du Geôlier : la carte quitte ton deck.`); }
+      }
+      if (!held.length) lines.push('Aucun de tes régiments n’est resté captif.');
+    }
+    // Percepteur : le tribut est parti, tous les Leaders et les 3 cartes les plus chères coûtent 1 de plus.
+    if (o.boss === 'percepteur' && g.scenario?.tributeEscaped) {
+      const costOf = (c: RunCard) => CARDS[c.id]!.cout + (c.mods.cout ?? 0) + (c.curse?.cout ?? 0);
+      const leaders = next.deck.filter(c => CARDS[c.id]!.cardType === 'Leader');
+      const others = next.deck.filter(c => CARDS[c.id]!.cardType !== 'Leader').sort((a, b) => costOf(b) - costOf(a) || CARDS[b.id]!.niveau - CARDS[a.id]!.niveau).slice(0, 3);
+      for (const c of [...leaders, ...others]) { c.curse ??= {}; c.curse.cout = (c.curse.cout ?? 0) + 1; }
+      lines.push(`Le tribut est parti : tes ${leaders.length} Leader(s) et ${others.map(c => cardName(c.id)).join(', ')} coûtent 1 de plus (une amélioration efface ce malus).`);
+    } else if (o.boss === 'percepteur') lines.push('Le chariot du tribut n’est jamais arrivé : tes cartes gardent leur coût.');
     const gold = Math.round(25 * (1 + (next.upg?.interet ?? 0) / 3));
     next.gold += gold; next.essence += 5; next.xp += 3;
     // La 1re victoire contre le Titan du Reflet débloque la Mobilisation finale (Nathan, 22/11/2026).

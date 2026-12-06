@@ -69,6 +69,22 @@ export const TITAN_CARDS: Record<string, CardDef> = {
     id: 'titan_reflet', cardType: 'Regiment', faction: 'neutre', niveau: 5, cout: 0, slotType: 'isole', types: ['Titan'],
     atk: 0, end: 50, arm: 50, ini: 40, mor: 10, keywords: [], excludeFromMoralTotal: true,
   },
+  // Mini-boss de l'acte 2 (Claude, retouché par Nathan le 06/12/2026) : le Geôlier. Le captif reprend le niveau, l'END,
+  // l'ARM et l'INI du régiment capturé ; son Moral vaut son niveau (src/engine/ctx.ts, capture).
+  captif_geolier: {
+    id: 'captif_geolier', cardType: 'Regiment', faction: 'neutre', niveau: 1, cout: 0, slotTypes: ['avant', 'arriere'], types: ['Captif'],
+    atk: 0, end: 1, arm: 0, ini: 0, mor: 1, keywords: ['Minions'], excludeFromMoralTotal: true, neverAttacks: true,
+  },
+  // Mini-boss de l'acte 2 : le Percepteur et son chariot du tribut (convoi du rang arrière).
+  chariot_tribut: {
+    id: 'chariot_tribut', cardType: 'Regiment', faction: 'neutre', niveau: 3, cout: 0, slotType: 'arriere', types: ['Convoi'],
+    atk: 0, end: 40, arm: 5, ini: 0, mor: 10, keywords: [], excludeFromMoralTotal: true, neverAttacks: true,
+  },
+  // Mini-boss de l'acte 3 : la Famine.
+  titan_famine: {
+    id: 'titan_famine', cardType: 'Regiment', faction: 'neutre', niveau: 5, cout: 0, slotType: 'arriere', types: ['Titan'],
+    atk: 10, end: 60, arm: 5, ini: 20, mor: 10, keywords: [], excludeFromMoralTotal: true,
+  },
 } as unknown as Record<string, CardDef>;
 
 export const TITAN_TEXT_FR: Record<string, { name: string; desc: string }> = {
@@ -87,6 +103,9 @@ export const TITAN_TEXT_FR: Record<string, { name: string; desc: string }> = {
   modifieur_esprit: { name: 'Modifieur de l’esprit', desc: 'Au début de chaque tour adverse, prend le contrôle du meilleur régiment adverse, jusqu’à ce que le Modifieur quitte le jeu. Durée de vie : 2 tours.' },
   garnison_ville: { name: 'Garnison de la ville', desc: 'Les Cultistes qui tiennent les murs. Si la garnison tombe, le combat est perdu.' },
   titan_reflet: { name: 'Titan du Reflet', desc: 'Chaque régiment que tu joues fait apparaître en face une copie à 75 % de ses stats. Son camp ne pose ses régiments qu’en face des tiens. Il ne compte pas dans le Moral total.' },
+  captif_geolier: { name: 'Captif', desc: 'Un régiment capturé par le Geôlier : il n’attaque pas et ne compte pas dans le Moral total. Détruis-le pour le libérer : sa carte revient dans ta main. S’il est encore captif à la fin du combat, il quitte ton deck.' },
+  chariot_tribut: { name: 'Chariot du tribut', desc: 'Avance d’une case vers la droite tous les 2 tours. Tant qu’il roule, tu perds 1 ressource au début de chacun de tes tours. S’il sort du terrain, tous tes Leaders et tes 3 cartes les plus chères coûtent définitivement 1 de plus. Il n’attaque pas et ne compte pas dans le Moral total.' },
+  titan_famine: { name: 'Titan de la Famine', desc: 'Au début de chacun de ses tours, tu défausses les 2 cartes du dessus de ta pioche ; chaque régiment ainsi défaussé le nourrit (+5 ATK, +10 END) et perd définitivement 5 END et 1 Moral. S’il est détruit, son camp perd. Il ne compte pas dans le Moral total.' },
 };
 
 /** Enregistre les cartes du mode roguelite (idempotent). */

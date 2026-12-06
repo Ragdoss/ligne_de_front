@@ -431,7 +431,7 @@ describe('Roguelite : acte 2', () => {
     expect(next.node).toBe(0);
     expect(next.lassitude).toBe(9); // max(75 % de 12, 9)
     expect(next.options.length).toBeGreaterThan(0);
-    expect(miniBossFor({ ...next, node: 3 })).toMatchObject({ kind: 'miniboss', boss: 'convergence' });
+    expect(['convergence', 'geolier', 'percepteur']).toContain((miniBossFor({ ...next, node: 3 }) as { boss: string }).boss);
     expect(optionsFor({ ...next, node: 8 })[0]).toMatchObject({ kind: 'boss', titan: 'fracture' });
   });
   it('Titan de la Fracture : le terrain se scinde, deux Titans apparaissent, leur chute donne la victoire', () => {

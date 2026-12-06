@@ -166,7 +166,7 @@ export function resolveCombat(ctx: Ctx, ending: PlayerId): void {
     }
     if (isRooted(ctx, a.u)) { ctx.emit({ type: 'skipAttack', uid: a.u.uid, cardId: a.u.cardId, reason: 'rooted' }); continue; }
     if (aurIni !== null && ctx.effectiveIni(a.u) < aurIni) { ctx.emit({ type: 'skipAttack', uid: a.u.uid, cardId: a.u.cardId, reason: 'aurora' }); continue; }
-    if (ctx.effectiveAtk(a.u) <= 0) {
+    if (ctx.effectiveAtk(a.u) <= 0 || card(a.u.cardId).neverAttacks) { // (captifs du Geôlier, chariot du tribut : jamais)
       if ((card(a.u.cardId).atk ?? 0) > 0) ctx.emit({ type: 'skipAttack', uid: a.u.uid, cardId: a.u.cardId, reason: 'noAtk' });
       continue;
     }
@@ -373,7 +373,10 @@ export function attack(ctx: Ctx, a: Unit, target: Unit, mult = 1): boolean {
     if (kl) { ctx.gainLassitude(owner, kl, a.leader!); if (ctx.over) return prime; }
     if (ctx.isAlive(a) && !a.brokenMorale && !ctx.isAlive(target)) { // (Racines protectrices, Bénédiction : la cible a pu survivre)
       // Pillage X : l'adversaire défausse le dessus de sa pioche.
-      const pil = keywordValue(a, 'Pillage');
+      let pil = keywordValue(a, 'Pillage');
+      // Escadron des sables : ses voisins Montés sur sa ligne gagnent Pillage 1.
+      const aRef0 = a.types.includes('Monté') ? ctx.slotOf(a.uid) : null;
+      if (aRef0) for (const n of ctx.rowNeighbors(aRef0)) if (!n.brokenMorale) pil += (card(n.cardId).pillageAuraMounted as number | undefined) ?? 0;
       if (pil) ctx.mill(owner, pil, a.cardId);
       // Cavaliers de la Garde : ses alliés adjacents regagnent du Moral.
       const rally = card(a.cardId).killRalliesNeighbors as number | undefined;

@@ -153,6 +153,9 @@ export interface Unit {
   /** Prise de contrôle temporaire : rendu à `owner` à la fin du tour. */
   /** Régiment pris à `owner` : rendu en fin de tour, ou (`until`) quand son Moral se brise / quand le régiment `until` quitte le jeu. */
   borrowed?: { owner: PlayerId; until?: 'broken' | number } | null;
+  /** Geôlier (roguelite) : captif du camp adverse — la carte d'origine et son propriétaire. */
+  captiveOf?: string;
+  captive?: PlayerId;
   /** Roguelite, Titan de la Discorde : attaques de ce régiment contre le Titan ; passage de son côté à régler après le combat. */
   discordeHits?: number;
   discordeSwitch?: boolean;
@@ -240,6 +243,8 @@ export interface PlayerState {
   healAcc: number;
   /** Tactiques jouées pendant le tour en cours. */
   tacticsThisTurn?: number;
+  /** Oracle des épines : réduction de la prochaine Tactique du tour (`marker` = demi-tour). */
+  oracle?: { marker: number; n: number };
   /** Formation en Carré : jusqu'à son prochain tour, ses régiments ciblés par une Tactique adverse gagnent de l'Armure. */
   squareGuard?: number;
   /** Cartes mises dans la défausse de ce joueur pendant le tour en cours. */
@@ -296,6 +301,7 @@ export type ChoiceKind =
   | 'augure'            // Augure de l'Abîme : chaque carte regardée, au-dessus ou en dessous
   | 'grimoire'          // Grimoire interdit : cartes de la main remises sur la pioche
   | 'chuchoteur'        // Chuchoteur des abysses : garder ou défausser la carte du dessus
+  | 'presage'           // Présage des sables : carte du dessus de la pioche adverse à défausser
   | 'marchandAmes'      // Marchand d'âmes : régiment de la défausse adverse à retirer
   | 'marche'            // Marché : défausser une carte pour en piocher une (ou non)
   | 'placeControlled'   // Prise de contrôle : case où poser le régiment pris (aucune case = défausse)
@@ -423,6 +429,16 @@ export interface ScenarioRules {
   /** Roguelite, mini-boss de l'acte 3 (Titan du Reflet) : chaque régiment joué par l'adversaire de `pid` crée en face une copie
    *  à `pct` % de ses stats ; `pid` ne pose ses régiments qu'en face d'un régiment adverse. */
   reflet?: { pid: PlayerId; pct: number };
+  /** Roguelite, mini-boss de l'acte 2 (le Geôlier, 06/12/2026) : chaque régiment de `victim` détruit (hors jetons et sacrifices)
+   *  devient un captif `token` chez `pid` (ATK 0, son END, Moral = son niveau, n'attaque pas, hors Moral total). Un captif
+   *  détruit revient dans la main de `victim` ; ceux qui restent captifs à la fin quittent le deck de la run. */
+  geolier?: { victim: PlayerId; pid: PlayerId; token: string };
+  /** Roguelite, mini-boss de l'acte 2 (le Percepteur) : tant que `wagon` (convoi de `pid`) est en jeu, `victim` perd `tax`
+   *  ressource au début de chacun de ses tours ; s'il sort du terrain, la partie continue (malus de run, voir run.ts). */
+  percepteur?: { victim: PlayerId; pid: PlayerId; wagon: string; tax: number };
+  /** Roguelite, mini-boss de l'acte 3 (la Famine) : au début de chaque tour de `pid`, `victim` défausse `mill` cartes de sa
+   *  pioche ; chaque régiment ainsi défaussé nourrit `titan` (+5 ATK, +10 END) et perd définitivement 5 END et 1 Moral. */
+  famine?: { victim: PlayerId; pid: PlayerId; titan: string; mill: number };
 }
 export interface ScenarioSetup extends ScenarioRules {
   start?: Partial<Record<PlayerId, { avant?: Record<string, string>; arriere?: Record<string, string>; isole?: string }>>;
@@ -457,6 +473,8 @@ export interface ScenarioRuntime extends ScenarioRules {
   liberated?: number;
   /** Glissement : la victime a tenu bon pour le prochain glissement. */
   holdGround?: boolean;
+  /** Percepteur : le chariot du tribut est sorti du terrain. */
+  tributeEscaped?: boolean;
 }
 
 /** Roguelite : malus définitifs infligés pendant la partie à un exemplaire de carte (appliqués à la run après la partie). */

@@ -27,7 +27,7 @@ export function endTurn(ctx: Ctx): void {
 
   // Défaite : aucun régiment sur les rangs avant et arrière (l'emplacement isolé ne compte pas) à la fin de son tour.
   const board = ctx.player(ending).board;
-  if (![...board.avant, ...board.arriere].some(Boolean) && ctx.s.turn >= ctx.s.config.noRegimentDefeatFromTurn[ending]) {
+  if (![...board.avant, ...board.arriere].some(u => u && !u.captive) && ctx.s.turn >= ctx.s.config.noRegimentDefeatFromTurn[ending]) {
     ctx.endGame(opponentOf(ending), 'noRegiment');
     return;
   }
@@ -102,6 +102,11 @@ export function startTurn(ctx: Ctx, p: PlayerId): void {
       u.baseAtk += g.atk ?? 0; u.baseArm += g.arm ?? 0;
       if (g.end) { u.maxEnd += g.end; u.currentEnd += g.end; }
       ctx.emit({ type: 'effect', key: 'growth', player: p, cardId: u.cardId, data: { uid: u.uid } });
+    }
+    // Pousse de l'Abîme : +1 niveau par tour ; au-delà du niveau 5, elle gagne Minions.
+    if (card(u.cardId).growthLevel) {
+      if (u.niveau < 5) { u.niveau++; ctx.emit({ type: 'effect', key: 'growthLevel', player: p, cardId: u.cardId, data: { uid: u.uid, niveau: u.niveau } }); }
+      else if (!u.keywords.includes('Minions')) { u.keywords.push('Minions'); ctx.emit({ type: 'effect', key: 'growthMinions', player: p, cardId: u.cardId, data: { uid: u.uid } }); }
     }
     const le = u.leader ? card(u.leader).leaderGrowthEnd as number | undefined : undefined;
     if (le) { u.maxEnd += le; u.currentEnd += le; }
