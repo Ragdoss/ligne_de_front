@@ -581,3 +581,4 @@ Le simulateur documente lui-même, dans un encart "Hypothèses", les choix faits
 - **Amélioration d'un Leader (22/11/2026, Nathan)** : +50 % à ses bonus (au lieu de +20 %).
 - **Titan du Glissement (23/11/2026, Nathan)** : END 75 → 50, Moral 20 → 15 (2 victoires en 15 runs, trop dur pour le boss de l'acte 1).
 - **Éclats de la Fracture (23/11/2026, Nathan)** : END et Moral divisés par 2 (Éclat vif 30 END, 5 Moral ; Éclat massif 60 END, 10 Moral). Le Titan de la Fracture ne change pas.
+- **Chasseresse damnée (06/12/2026, Nathan)** : chaque Proie détruite recule la défaite par lassitude de 2 points (au lieu de retirer 2 lassitude), comme la Dryade corrompue.

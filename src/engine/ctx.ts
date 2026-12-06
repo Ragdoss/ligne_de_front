@@ -566,9 +566,10 @@ export class Ctx {
       for (const e of [...b.avant, ...b.arriere]) if (e && (!t || e.currentEnd > t.currentEnd)) t = e;
       this.setPrey(hunter, t, 'seigneure_chasse');
     }
-    // Chasseresse damnée : chaque Proie détruite retire de la lassitude à son chasseur.
-    const less = this.units(hunter).reduce((n, x) => n + (x.brokenMorale ? 0 : ((card(x.cardId).preyDeathLassitudeLoss as number | undefined) ?? 0)), 0);
-    if (less) this.loseLassitude(hunter, less, 'chasseresse_damnee');
+    // Chasseresse damnée : chaque Proie détruite recule la défaite par lassitude de son chasseur (06/12/2026 : au lieu de
+    // retirer de la lassitude, comme la Dryade corrompue).
+    const more = this.units(hunter).reduce((n, x) => n + (x.brokenMorale ? 0 : ((card(x.cardId).preyDeathDefeatLimit as number | undefined) ?? 0)), 0);
+    if (more) this.raiseDefeatLimit(hunter, more, 'chasseresse_damnee');
     // Bannière du chasseur insatiable (roguelite) : un régiment adverse au hasard perd de l'END.
     const bite = this.player(hunter).preyKillEnd;
     if (bite) {

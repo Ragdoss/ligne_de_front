@@ -46,7 +46,7 @@ export const WAVE3_TEXT_FR: Record<string, { name: string; desc: string }> = {
   archers_garde_sylvestre: { name: 'Archers de la Garde sylvestre', desc: 'Empire et Elfes. Tant qu’il porte un Leader : +10 ATK contre la Proie.' },
   bourreau_legion: { name: 'Bourreau de la Légion', desc: 'Empire et Démons : porteur Empire ou Démon. Chaque fois que tu sacrifies un régiment, le porteur regagne 2 Moral et gagne +10 ATK ce tour-ci.' },
   percepteur_imperial: { name: 'Percepteur impérial', desc: 'Empire et Nomades. À son arrivée, si tu as plus de régiments porteurs d’un Leader que l’adversaire, il défausse 2 cartes au hasard de sa main.' },
-  chasseresse_damnee: { name: 'Chasseresse damnée', desc: 'Elfes et Démons. Chaque fois que la Proie est détruite, tu perds 2 lassitude. Quand un régiment est sacrifié, s’il n’y a pas de Proie, un régiment adverse au hasard devient la Proie.' },
+  chasseresse_damnee: { name: 'Chasseresse damnée', desc: 'Elfes et Démons. Chaque fois que la Proie est détruite, ta défaite par lassitude recule de 2 points. Quand un régiment est sacrifié, s’il n’y a pas de Proie, un régiment adverse au hasard devient la Proie.' },
   coursiers_mirage: { name: 'Coursiers du mirage', desc: 'Elfes et Nomades. Prime : l’adversaire défausse une carte au hasard de sa main.' },
   marchand_damnes: { name: 'Marchand de damnés', desc: 'Démons et Nomades. Sacrifice niveau 1+. À son arrivée, l’adversaire défausse une carte de sa main (son choix), deux si le régiment sacrifié était de niveau 3 ou plus.' },
   // Neutres

@@ -66,7 +66,7 @@ const DEFS: Record<string, Def> = {
   archers_garde_sylvestre: reg('empire', 3, 3, 'arriere', ['Elfe', 'Empire', 'Archer'], [15, 35, 5, 20, 7], { factions: ['empire', 'elfe'], keywords: ['Distance'], preyAtkWithLeader: 10 }),
   bourreau_legion: lead('empire', 3, 1, { factions: ['empire', 'demons'], typesRequiredAny: ['Empire', 'Démon'], bonusAtk: 5, leaderOnSacrifice: { mor: 2, atk: 10 } }),
   percepteur_imperial: reg('empire', 2, 2, 'avant', ['Humain', 'Empire', 'Nomade'], [10, 35, 5, 12, 7], { factions: ['empire', 'nomades'] }),
-  chasseresse_damnee: reg('elfe', 3, 3, 'arriere', ['Elfe', 'Démon'], [15, 30, 0, 22, 6], { factions: ['elfe', 'demons'], keywords: ['Distance'], preyDeathLassitudeLoss: 2, preyOnAnySacrifice: true }),
+  chasseresse_damnee: reg('elfe', 3, 3, 'arriere', ['Elfe', 'Démon'], [15, 30, 0, 22, 6], { factions: ['elfe', 'demons'], keywords: ['Distance'], preyDeathDefeatLimit: 2, preyOnAnySacrifice: true }),
   coursiers_mirage: reg('elfe', 2, 3, 'avant', ['Elfe', 'Nomade', 'Monté'], [12, 30, 0, 40, 6], { factions: ['elfe', 'nomades'], keywords: ['Prime'], primeDiscard: 1 }),
   marchand_damnes: reg('demons', 3, 2, 'avant', ['Démon', 'Nomade'], [10, 35, 5, 12, 7], { factions: ['demons', 'nomades'], sacrificeMinLevel: 1, sacrificeGainsStats: false }),
   // ----- Neutres -----
