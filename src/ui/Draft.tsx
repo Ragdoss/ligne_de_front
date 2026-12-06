@@ -10,7 +10,7 @@ import { COINS_PER_WIN, defeatCoins, type Profile } from '../profile/profile';
 import { keyFor } from '../profile/store';
 import { Avatar } from './avatars';
 import { CardTile } from './CardTile';
-import { FilterBar, NO_FILTER, type Filters } from './Collection';
+import { factionRank, FilterBar, inFaction, NO_FILTER, type Filters } from './Collection';
 import { showZoom, zoomProps } from './HoverZoom';
 import { GameScreen } from './GameScreen';
 import { cardName, FACTION_LABEL } from './labels';
@@ -138,10 +138,10 @@ export function Builder({ picks, onDone, doneLabel = 'Valider le deck et lancer 
   const t = f.text.trim().toLowerCase();
   const keep = (id: string) => {
     const c = CARDS[id]!;
-    return (f.faction === 'all' || c.faction === f.faction) && (f.type === 'all' || c.cardType === f.type) && (f.level === 'all' || String(c.niveau) === f.level)
+    return (f.faction === 'all' || inFaction(id, f.faction)) && (f.type === 'all' || c.cardType === f.type) && (f.level === 'all' || String(c.niveau) === f.level)
       && (!t || cardName(id).toLowerCase().includes(t));
   };
-  const ids = Object.keys(have).filter(keep).sort(byFactionLevel);
+  const ids = Object.keys(have).filter(keep).sort((a, b) => (f.faction === 'all' ? 0 : factionRank(a, f.faction) - factionRank(b, f.faction)) || byFactionLevel(a, b));
   const ctl = (id: string, max: number) => (
     <>
       <button type="button" aria-label={`Retirer ${cardName(id)}`} disabled={!inDeck[id]} onClick={() => remove(id)}>−</button>

@@ -13,18 +13,32 @@ export const NO_FILTER: Filters = { faction: 'all', type: 'all', level: 'all', t
 const ORDER: Record<string, number> = { Regiment: 0, Leader: 1, Tactique: 2 };
 const FACTIONS = ['empire', 'elfe', 'demons', 'nomades', 'neutre'] as const;
 
+/** Une carte appartient à une faction si c'est sa faction ou l'une de ses deux factions (binômes, 06/12/2026). */
+export function inFaction(id: string, faction: string): boolean {
+  const c = CARDS[id]!;
+  return c.faction === faction || ((c.factions as string[] | undefined) ?? []).includes(faction);
+}
+/** Rang de faction pour le tri : faction choisie → ses cartes d'abord, puis ses binômes par faction partenaire. */
+export function factionRank(id: string, faction: string): number {
+  const c = CARDS[id]!;
+  const fs = (c.factions as string[] | undefined) ?? [];
+  if (faction === 'all') return FACTIONS.indexOf(c.faction as typeof FACTIONS[number]);
+  if (fs.length < 2) return 0;
+  return 1 + FACTIONS.indexOf((fs.find(x => x !== faction) ?? c.faction) as typeof FACTIONS[number]);
+}
+
 export function filterCards(f: Filters, have: (id: string) => number): string[] {
   const t = f.text.trim().toLowerCase();
   return COLLECTIBLE.filter(id => {
     const c = CARDS[id]!;
-    if (f.faction !== 'all' && c.faction !== f.faction) return false;
+    if (f.faction !== 'all' && !inFaction(id, f.faction)) return false;
     if (f.type !== 'all' && c.cardType !== f.type) return false;
     if (f.level !== 'all' && String(c.niveau) !== f.level) return false;
     if (f.owned === 'owned' && !have(id)) return false;
     if (f.owned === 'missing' && have(id) >= MAX_COPIES) return false;
     if (t && !cardName(id).toLowerCase().includes(t)) return false;
     return true;
-  }).sort((a, b) => FACTIONS.indexOf(CARDS[a]!.faction as typeof FACTIONS[number]) - FACTIONS.indexOf(CARDS[b]!.faction as typeof FACTIONS[number])
+  }).sort((a, b) => factionRank(a, f.faction) - factionRank(b, f.faction)
     || ORDER[CARDS[a]!.cardType]! - ORDER[CARDS[b]!.cardType]! || CARDS[a]!.niveau - CARDS[b]!.niveau || cardName(a).localeCompare(cardName(b)));
 }
 
@@ -137,7 +151,7 @@ export function MyCards({ profile, update }: { profile: Profile; update: (fn: (p
       <p className="muted small">Chaque victoire contre l’ordinateur, en ligne ou en campagne rapporte 5 pièces ; une défaite rapporte le niveau atteint par l’adversaire moins 2. Les cartes que tu as déjà en 3 exemplaires ne sortent plus des paquets. Un paquet peut aussi contenir une emote (1 chance sur 5), une image de profil (1 sur 10) ou un art alternatif d’une carte que tu possèdes (1 sur 8), à choisir ensuite sous la carte : ton adversaire le verra aussi en partie. La fin d’une campagne ajoute ses cartes à ta collection.</p>
       <p className="completion">
         {FACTIONS.map(fa => {
-          const list = COLLECTIBLE.filter(id => CARDS[id]!.faction === fa);
+          const list = COLLECTIBLE.filter(id => inFaction(id, fa));
           const got = list.reduce((n, id) => n + Math.min(MAX_COPIES, have(id)), 0);
           return <span key={fa} className={`fchip ${fa}`}>{FACTION_LABEL[fa]} <b>{pct(got, list.length * MAX_COPIES)}</b></span>;
         })}

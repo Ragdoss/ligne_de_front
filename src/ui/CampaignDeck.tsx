@@ -5,7 +5,7 @@ import { campaignDef, defaultDeckSelection, exportCode, poolCounts, type Campaig
 import { CARDS } from '../data/cards';
 import type { CampaignScenario } from '../campaign/types';
 import { CardTile } from './CardTile';
-import { FilterBar, NO_FILTER, type Filters } from './Collection';
+import { factionRank, FilterBar, inFaction, NO_FILTER, type Filters } from './Collection';
 import { byFactionLevel, DraftStats } from './Draft';
 import { cardName } from './labels';
 
@@ -27,12 +27,12 @@ export function CampaignDeck({ campaign, scenario, onLaunch, onBack }: {
   const t = f.text.trim().toLowerCase();
   const keep = (id: string) => {
     const c = CARDS[id]!;
-    return (f.faction === 'all' || c.faction === f.faction || ((c.factions as string[] | undefined) ?? []).includes(f.faction))
+    return (f.faction === 'all' || inFaction(id, f.faction))
       && (f.type === 'all' || c.cardType === f.type) && (f.level === 'all' || String(c.niveau) === f.level)
       && (!t || cardName(id).toLowerCase().includes(t));
   };
   const all = Object.keys(counts);
-  const ids = all.filter(keep).sort(byFactionLevel);
+  const ids = all.filter(keep).sort((a, b) => (f.faction === 'all' ? 0 : factionRank(a, f.faction) - factionRank(b, f.faction)) || byFactionLevel(a, b));
   const deckIds = Object.entries(sel).flatMap(([id, n]) => Array<string>(n).fill(id));
   const set = (id: string, n: number) => setSel(s => ({ ...s, [id]: Math.max(0, Math.min(counts[id]!, n)) }));
   return (
