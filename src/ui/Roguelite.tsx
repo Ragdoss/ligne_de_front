@@ -214,10 +214,6 @@ export function RogueliteScreen({ gameOpts, live, onExit }: { gameOpts: GameOpts
               </button>
             );
           })}
-          {(['demons'] as const).map(f => (
-            <div key={f} className="rl-champ-card locked"><div className="rl-crest">?</div><b>{FACTION_LABEL[f]}</b>
-              <span className="muted small">À débloquer par un événement</span></div>
-          ))}
         </div>
         <p className="small">Champion désigné : <span className="rl-desig on">{shortName(meta.designated ?? 'augustus')}</span>
           <span className="muted"> — le jouer rapporte +1 Expérience à chaque combat gagné. Un nouveau champion est désigné au hasard après chaque run.</span></p>
