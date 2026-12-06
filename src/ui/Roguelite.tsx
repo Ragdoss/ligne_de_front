@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { GameState } from '../engine/types';
 import {
   addCard, afterFight, applyCards, chooseOption, closeRun, defeatAt, eligible, EVENT_TEXT, eventChoices, fight, isImproved, isTouched, loadMeta, loadRun,
-  marketOffers, LASSITUDE_RULE, SULTAN_UNLOCK, unlocksWon, withUnlocks, fightDefeatAt, FATIGUE_AID_STEP, enemyLabel, xpWon, CHAMPIONS, championOf, shortName, upgradesFor, type ChampionId, newMeta, NODES_PER_ACT, etendardOf, UPGRADES, buyUpgrade, cannotBuy, upgradeLevel, newRun, nextNode, offrandesWon, promotions, registerRun, removeCard, resolveEvent, saveMeta, saveRun, variantId, volunteers,
+  marketOffers, LASSITUDE_RULE, SULTAN_UNLOCK, DEMON_UNLOCK, unlocksWon, withUnlocks, fightDefeatAt, FATIGUE_AID_STEP, enemyLabel, xpWon, CHAMPIONS, championOf, shortName, upgradesFor, type ChampionId, newMeta, NODES_PER_ACT, etendardOf, UPGRADES, buyUpgrade, cannotBuy, upgradeLevel, newRun, nextNode, offrandesWon, promotions, registerRun, removeCard, resolveEvent, saveMeta, saveRun, variantId, volunteers,
   LASSITUDE_SHOP, catalogueFor, type CardPurpose, type NodeOption, type RunMeta, type RunState, type Step,
 } from '../roguelite/run';
 import { CARDS } from '../data/cards';
@@ -238,6 +238,7 @@ export function RogueliteScreen({ gameOpts, live, onExit }: { gameOpts: GameOpts
               </>}
           {!meta.unlocks.includes('champion:elfe') && <button type="button" onClick={() => setMeta({ ...meta, unlocks: [...meta.unlocks, 'champion:elfe'] })}>Débloquer Eldrin (test)</button>}
           {!meta.unlocks.includes(SULTAN_UNLOCK) && <button type="button" onClick={() => setMeta(withUnlocks(meta, [SULTAN_UNLOCK]))}>Débloquer le Sultan (test)</button>}
+          {!meta.unlocks.includes(DEMON_UNLOCK) && <button type="button" onClick={() => setMeta(withUnlocks(meta, [DEMON_UNLOCK]))}>Débloquer Maskin-Pa (test)</button>}
         </div>
       </div>
     );

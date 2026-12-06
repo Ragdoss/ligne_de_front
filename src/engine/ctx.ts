@@ -652,6 +652,9 @@ export class Ctx {
     const lf = u.leader ? card(u.leader).leaderMoralFloor as number | undefined : undefined; // Inquisiteur déchu
     if (lf) after = Math.max(Math.min(lf, before), after);
     u.currentMor = after;
+    // Bannière de la fureur (Maskin-Pa) : chaque perte de Moral donne +N ATK jusqu'à la fin du tour, cumulable.
+    const fury = before > after ? this.player(u.controller).moralLossAtk : 0;
+    if (fury && after > 0) { u.tempAtk += fury; this.emit({ type: 'effect', key: 'fureur', player: u.controller, cardId: u.cardId, data: { uid: u.uid, atk: fury } }); }
     return before - after;
   }
   /** Gain de Moral « brut » (plafonné), sans lever l'état Moral brisé (cas du tueur). */
@@ -757,6 +760,18 @@ export class Ctx {
     this.checkLevel(p);
     // Maître des pactes : la première lassitude gagnée par l'effet d'une carte, à chaque tour, fait piocher.
     if (!this.over && !['destroyed', 'moralCheck', 'scenario'].includes(source)) {
+      // Soif du pacte (Maskin-Pa) : tous les N points de lassitude venus des cartes, pioche 1 et +1 ressource.
+      if (pl.cardLassDraw) {
+        pl.cardLassAcc = (pl.cardLassAcc ?? 0) + n;
+        while (pl.cardLassAcc >= pl.cardLassDraw && !this.over) {
+          pl.cardLassAcc -= pl.cardLassDraw;
+          this.emit({ type: 'effect', key: 'soifPacte', player: p, cardId: 'soif_pacte', data: {} });
+          this.draw(p, 'soif_pacte');
+          pl.resource += 1;
+          this.emit({ type: 'resource', player: p, amount: 1, source: 'soif_pacte' });
+        }
+        if (this.over) return;
+      }
       for (const x of this.units(p)) {
         const v = card(x.cardId).atkOnCardLassitude as number | undefined; // Sorcière du pacte
         if (v && !x.brokenMorale) x.tempAtk += v;

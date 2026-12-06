@@ -302,7 +302,7 @@ function deployRegiment(ctx: Ctx, p: PlayerId, c: CardDef, ref: SlotRef, minion 
     const born = sac.bornTurn ?? ctx.s.turn;
     ctx.destroy(sac, 'effect');
     if (ctx.over) return;
-    afterSacrifice(ctx, p, sac.cardId, born);
+    afterSacrifice(ctx, p, sac.cardId, born, sac.niveau);
     if (ctx.over) return;
     if (heir) {
       const l = card(heir.id);
@@ -853,15 +853,15 @@ function resolveTactic(ctx: Ctx, p: PlayerId, c: CardDef, t1?: SlotRef, t2?: Slo
       ctx.emit({ type: 'sacrificed', player: p, uid: target!.uid, cardId: id, forCard: c.id });
       ctx.destroy(target!, 'effect');
       for (let i = 0; i < lvl && !ctx.over; i++) ctx.draw(p, c.id);
-      if (!ctx.over) afterSacrifice(ctx, p, id, born);
+      if (!ctx.over) afterSacrifice(ctx, p, id, born, lvl);
       break;
     }
     case 'executionExemplaire': {
-      const id = target!.cardId, born = target!.bornTurn ?? ctx.s.turn;
+      const id = target!.cardId, born = target!.bornTurn ?? ctx.s.turn, lvl = target!.niveau;
       ctx.emit({ type: 'sacrificed', player: p, uid: target!.uid, cardId: id, forCard: c.id });
       ctx.destroy(target!, 'effect');
       if (ctx.over) break;
-      afterSacrifice(ctx, p, id, born);
+      afterSacrifice(ctx, p, id, born, lvl);
       if (ctx.over) break;
       for (const x of ctx.units(p)) ctx.heal(x, 0, 3, c.id);
       break;
@@ -946,7 +946,7 @@ function resolveTactic(ctx: Ctx, p: PlayerId, c: CardDef, t1?: SlotRef, t2?: Slo
       ctx.emit({ type: 'sacrificed', player: p, uid: target!.uid, cardId: id, forCard: c.id });
       ctx.destroy(target!, 'effect');
       if (!ctx.over) ctx.mill(opponentOf(p), lvl, c.id);
-      if (!ctx.over) afterSacrifice(ctx, p, id, born);
+      if (!ctx.over) afterSacrifice(ctx, p, id, born, lvl);
       break;
     }
     case 'ritePassation': case 'ordreReleve': {
@@ -1044,8 +1044,37 @@ export function applyOffrande(ctx: Ctx, p: PlayerId, cardId: string, paid: boole
 }
 
 /** Conséquences d'un sacrifice (invocation, Rituel, Exécution) : effets du régiment sacrifié et déclencheurs en jeu. */
-function afterSacrifice(ctx: Ctx, p: PlayerId, cardId: string, bornTurn: number): void {
+/** Cartes à Offrande que l'Autel des offrandes (Maskin-Pa) peut créer en main. */
+export const OFFRANDE_CARDS = ['pacte_mineur', 'voile_ombre', 'rempart_chair', 'grimoire_interdit', 'chaines_abime', 'murmure_abime', 'pacte_succession'];
+
+function afterSacrifice(ctx: Ctx, p: PlayerId, cardId: string, bornTurn: number, lvl: number): void {
   const d = card(cardId);
+  // Roguelite, Maskin-Pa : journal des sacrifices, Autel des offrandes, Moisson des âmes.
+  {
+    const pl = ctx.player(p);
+    pl.sacLog = [...(pl.sacLog ?? []), lvl];
+    if (pl.sacOffrande) {
+      const id = OFFRANDE_CARDS[ctx.randomInt(OFFRANDE_CARDS.length)]!;
+      ctx.addToHand(p, id, { generated: true });
+      ctx.emit({ type: 'effect', key: 'autelOffrandes', player: p, cardId: id, data: {} });
+    }
+    if (pl.sacHarvest) {
+      pl.sacHarvestAcc = (pl.sacHarvestAcc ?? 0) + lvl;
+      while (pl.sacHarvestAcc >= pl.sacHarvest && !ctx.over) {
+        pl.sacHarvestAcc -= pl.sacHarvest;
+        pl.resource += 1;
+        ctx.emit({ type: 'resource', player: p, amount: 1, source: 'moisson_ames' });
+        const pool = ctx.units(opponentOf(p)).filter(x => !x.captive);
+        const t = pool.length ? pool[ctx.randomInt(pool.length)]! : null;
+        if (!t) continue;
+        const lost = ctx.loseMoral(t, 2);
+        if (lost) ctx.emit({ type: 'moralLoss', uid: t.uid, cardId: t.cardId, amount: lost, source: 'moisson_ames' });
+        ctx.checkBroken(t);
+        if (t.currentMor <= 0) ctx.destroy(t, 'moral');
+      }
+      if (ctx.over) return;
+    }
+  }
   sacrificedDraw(ctx, p, cardId);
   if (ctx.over) return;
   ctx.pactDraw(p, true); // Maître des pactes (équilibrage 14) : un sacrifice compte aussi

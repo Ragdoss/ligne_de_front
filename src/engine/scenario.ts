@@ -37,6 +37,10 @@ export function applyScenarioStart(ctx: Ctx, sc: ScenarioSetup): void {
     if (sc.turnMill?.[p]) pl.turnMill = sc.turnMill[p];
     if (sc.mirageLowest?.[p]) pl.mirageLowest = sc.mirageLowest[p];
     if (sc.razzia?.[p]) pl.razzia = sc.razzia[p];
+    if (sc.sacOffrande?.[p]) pl.sacOffrande = true;
+    if (sc.sacHarvest?.[p]) pl.sacHarvest = sc.sacHarvest[p];
+    if (sc.cardLassDraw?.[p]) pl.cardLassDraw = sc.cardLassDraw[p];
+    if (sc.moralLossAtk?.[p]) pl.moralLossAtk = sc.moralLossAtk[p];
     // Roguelite : lassitude gardée du combat précédent ; on commence au niveau correspondant.
     const lass = sc.startLassitude?.[p];
     if (lass) { pl.points = lass; ctx.checkLevel(p); pl.resource = Math.max(pl.resource, pl.level + (sc.startResource?.[p] ?? 0)); }

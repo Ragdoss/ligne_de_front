@@ -275,6 +275,18 @@ export interface PlayerState {
   razzia?: number;
   razziaAt?: number;
   razziaUsed?: number;
+  /** Roguelite (Maskin-Pa, 06/12/2026) : niveaux des régiments sacrifiés pendant le combat (lu après la victoire). */
+  sacLog?: number[];
+  /** Autel des offrandes : chaque sacrifice crée en main une carte à Offrande au hasard. */
+  sacOffrande?: boolean;
+  /** Moisson des âmes : tous les N niveaux sacrifiés, +1 ressource et un régiment adverse au hasard perd 2 Moral. */
+  sacHarvest?: number;
+  sacHarvestAcc?: number;
+  /** Soif du pacte : tous les N points de lassitude gagnés par l'effet d'une carte, pioche 1 et +1 ressource. */
+  cardLassDraw?: number;
+  cardLassAcc?: number;
+  /** Bannière de la fureur : chaque perte de Moral d'un de ses régiments lui donne +N ATK jusqu'à la fin du tour. */
+  moralLossAtk?: number;
   /** Ressources perdues au début de son prochain tour (Rançonnement, Bourse de guerre). */
   resourcePenalty?: number;
   /** Avantage décisif : nombre d'exemplaires joués pour le combat de ce tour (repère de tour). */
@@ -460,6 +472,11 @@ export interface ScenarioSetup extends ScenarioRules {
   turnMill?: Partial<Record<PlayerId, number>>;
   mirageLowest?: Partial<Record<PlayerId, number>>;
   razzia?: Partial<Record<PlayerId, number>>;
+  /** Roguelite (Maskin-Pa) : Autel des offrandes, Moisson des âmes, Soif du pacte, Bannière de la fureur. */
+  sacOffrande?: Partial<Record<PlayerId, boolean>>;
+  sacHarvest?: Partial<Record<PlayerId, number>>;
+  cardLassDraw?: Partial<Record<PlayerId, number>>;
+  moralLossAtk?: Partial<Record<PlayerId, number>>;
   /** Roguelite : lassitude de départ (le niveau suit). */
   startLassitude?: Partial<Record<PlayerId, number>>;
 }

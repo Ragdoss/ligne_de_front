@@ -15,6 +15,7 @@ import { CAMPAIGN_EASE, scenarioGameSetup } from '../campaign/campaign';
 import { SCENARIOS } from '../campaign/campaigns';
 import { COURONNE_SCENARIOS } from '../campaign/couronne';
 import { ELF_SCENARIOS } from '../campaign/elfes';
+import { DEMON_SCENARIOS } from '../campaign/demons';
 import { ACT2_DECKS, type Act2Deck } from './act2decks';
 import { ACT3_DECKS } from './act3decks';
 import type { CampaignScenario } from '../campaign/types';
@@ -67,13 +68,17 @@ export const ETENDARDS: Etendard[] = [
   { id: 'sablier', name: 'Sablier du Sultan', desc: 'Nomades. Au début de chacun de tes tours, l’adversaire défausse la première carte de sa pioche.', champion: 'sultan' },
   { id: 'voile', name: 'Voile de mirage', desc: 'Nomades. Au début de chacun de tes tours, ton régiment au Moral le plus bas gagne Mirage 1.', champion: 'sultan' },
   { id: 'fanion', name: 'Fanion des pillards', desc: 'Nomades. Tous tes régiments ont Pillage 1 (au moins).', champion: 'sultan' },
+  // Démons (Nathan, 06/12/2026 ; noms proposés par Claude).
+  { id: 'pacte_origines', name: 'Pacte des origines', desc: 'Démons. Ta main de départ contient un Pacte de sang de plus.', champion: 'maskinpa' },
+  { id: 'autel', name: 'Autel des offrandes', desc: 'Démons. Chaque fois que tu sacrifies un régiment, une carte à Offrande au hasard est créée dans ta main.', champion: 'maskinpa' },
+  { id: 'fureur', name: 'Bannière de la fureur', desc: 'Démons. Chaque fois qu’un de tes régiments perd du Moral, il gagne +10 ATK jusqu’à la fin du tour (cumulable).', champion: 'maskinpa' },
   { id: 'lame', name: 'Lame maudite', desc: '+5 ATK à tous tes régiments, mais +1 lassitude à chaque fin de ton tour.', risky: true },
 ];
 export const etendardOf = (id: string) => ETENDARDS.find(e => e.id === id)!;
 export const LASSITUDE_SHOP = 5;
 
 // ---------- Champions ----------
-export type ChampionId = 'augustus' | 'eldrin' | 'sultan';
+export type ChampionId = 'augustus' | 'eldrin' | 'sultan' | 'maskinpa';
 export interface Champion { id: ChampionId; name: string; faction: Faction; crest: string; deck: () => string[]; unlock?: string; unlockHint?: string }
 export const CHAMPIONS: Champion[] = [
   { id: 'augustus', name: 'Augustus, le Dernier Empereur', faction: 'empire', crest: 'A', deck: () => COURONNE_SCENARIOS.cc1!.A.deckList!.slice() },
@@ -82,10 +87,13 @@ export const CHAMPIONS: Champion[] = [
   // Débloqué par la première victoire contre le boss de l'acte 1 ; deck de départ de la campagne Nomade (Nathan, 21/11/2026).
   { id: 'sultan', name: 'Evvelin Hukumdar, le Sultan', faction: 'nomades', crest: 'S', deck: () => SCENARIOS.n1!.A.deckList!.slice(), unlock: 'champion:nomades',
     unlockHint: 'bats le boss de l’acte 1' },
+  // Débloquée en brisant le siège de la ville assiégée ; deck de départ de la campagne Démons (Nathan, 06/12/2026).
+  { id: 'maskinpa', name: 'Maskin-Pa, l’Élue des démons', faction: 'demons', crest: 'M', deck: () => DEMON_SCENARIOS.d1!.A.deckList!.slice(), unlock: 'champion:demons',
+    unlockHint: 'brise le siège de la ville assiégée' },
 ];
 /** Le Sultan se débloque en battant le boss de l'acte 1 (avec n'importe quel champion). */
 export const SULTAN_UNLOCK = 'champion:nomades';
-/** Le champion des Démons (à venir) se débloque en brisant le siège de la ville assiégée. */
+/** Maskin-Pa, l'Élue des démons, se débloque en brisant le siège de la ville assiégée. */
 export const DEMON_UNLOCK = 'champion:demons';
 export const championOf = (id: ChampionId | undefined) => CHAMPIONS.find(c => c.id === (id ?? 'augustus'))!;
 export const shortName = (id: ChampionId | undefined) => championOf(id).name.split(',')[0]!;
@@ -216,6 +224,11 @@ export function variantDef(rc: RunCard, upg: Record<string, number> = {}): CardD
       add('atk', Math.round(((b.atk as number) ?? 0) * 0.05 * k)); add('end', Math.round(((b.end as number) ?? 0) * 0.1 * k)); add('ini', Math.round(((b.ini as number) ?? 0) * 0.1 * k));
     }
     if ((b.slotType === 'isole' || (b.slotTypes as string[] | undefined)?.includes('isole')) && lvl('caravanes')) add('cout', -lvl('caravanes'));
+    // Maskin-Pa : Démonologie ancestrale (Démons à sacrifice).
+    if (b.types?.includes('Démon') && b.sacrificeMinLevel && lvl('demonologie')) {
+      const k = 0.1 * lvl('demonologie');
+      add('atk', Math.round(((b.atk as number) ?? 0) * k)); add('end', Math.round(((b.end as number) ?? 0) * k));
+    }
   }
   if (b.cardType === 'Leader') {
     if (lvl('generalissime')) add('bonusPct', 20 * lvl('generalissime'));
@@ -477,6 +490,10 @@ export function fight(run: RunState, o: NodeOption, seed: string | number): { sc
     ...(has('fleche') ? { huntArrow: { A: true } } : {}), ...(has('chasseur') ? { preyKillEnd: { A: 10 } } : {}),
     ...(has('sablier') ? { turnMill: { A: 1 } } : {}), ...(has('voile') ? { mirageLowest: { A: 1 } } : {}),
     ...(run.upg?.razzia ? { razzia: { A: run.upg.razzia } } : {}),
+    ...(has('pacte_origines') ? { startHand: { ...(setup.scenario?.startHand ?? {}), A: [...(setup.scenario?.startHand?.A ?? []), 'pacte_sang'] } } : {}),
+    ...(has('autel') ? { sacOffrande: { A: true } } : {}), ...(has('fureur') ? { moralLossAtk: { A: 10 } } : {}),
+    ...(run.upg?.soif_pacte ? { cardLassDraw: { A: 6 - run.upg.soif_pacte } } : {}),
+    ...(run.upg?.moisson_ames ? { sacHarvest: { A: 5 - run.upg.moisson_ames } } : {}),
     ...(run.upg?.inepuisable ? { tacticDrawEvery: { A: run.upg.inepuisable >= 2 ? 2 : 3 } } : {}),
     ...(kind === 'boss' && run.act < 2 ? { glissement: { victim: 'A' as const, tactic: 'lutter_mouvement' } } : {}),
     ...(kind === 'boss' && run.act === 2 ? { fractureBoss: { pid: 'B' as const, titan: 'titan_fracture', shards: ['titan_eclat_vif', 'titan_eclat_massif'] } } : {}),
@@ -537,8 +554,13 @@ export function afterFight(run: RunState, g: GameState): RunState {
     return next;
   }
   const regen = regenOf(next);
-  const kept = keptLassitude(next.lassitude, end, regen);
-  const lines = [`Lassitude : ${end} en fin de combat, tu en gardes ${kept} (maximum entre ${Math.round(KEEP_SHARE * 100) - regen} % et ton départ à ${next.lassitude}).`];
+  // Maskin-Pa, Expiation : chaque régiment sacrifié retire min(son niveau, niveau d'Expiation) à la lassitude de fin.
+  const exp = next.upg?.expiation ?? 0;
+  const sacs = exp ? (g.players.A.sacLog ?? []) : [];
+  const off = sacs.reduce((n, l) => n + Math.min(Math.max(1, l), exp), 0);
+  const endEff = Math.max(0, end - off);
+  const kept = keptLassitude(next.lassitude, endEff, regen);
+  const lines = [`Lassitude : ${end} en fin de combat${off ? `, ${endEff} après l’Expiation (${sacs.length} sacrifice(s), −${off})` : ''}, tu en gardes ${kept} (maximum entre ${Math.round(KEEP_SHARE * 100) - regen} % et ton départ à ${next.lassitude}).`];
   next.lassitude = kept;
   const steps: Step[] = [];
   if (o.kind === 'boss') {
@@ -576,12 +598,12 @@ export function afterFight(run: RunState, g: GameState): RunState {
     steps.push({ kind: 'volontaires', round: 0 }, { kind: 'volontaires', round: 1 });
     if (o.reward === 'amelioration') steps.push({ kind: 'cartes', purpose: 'ameliorer', n: 1, optional: true });
   } else if (o.kind === 'ville') {
-    // Ville assiégée : or, Essence, Expérience et un Étendard ; la 1re victoire débloque le champion des Démons (à venir).
+    // Ville assiégée : or, Essence, Expérience et un Étendard ; la 1re victoire débloque Maskin-Pa, l'Élue des démons.
     const gold = Math.round(25 * (1 + (next.upg?.interet ?? 0) / 3));
     next.gold += gold; next.essence += 5; next.xp += 3;
     lines.unshift(`+${gold} or, +5 Essence divine, +3 Expérience.`);
     next.newUnlocks = [...(next.newUnlocks ?? []), DEMON_UNLOCK];
-    lines.push('Le siège est brisé : les Cultistes de la ville se rallient aux champions des Dieux (le champion des Démons arrive bientôt).');
+    lines.push('Le siège est brisé : les Cultistes de la ville se rallient aux champions des Dieux ; Maskin-Pa, l’Élue des démons, les mène (si elle ne l’avait pas déjà fait).');
     const etd = etendardChoices(next, 3);
     if (etd.length) steps.push({ kind: 'etendard', choices: etd });
   } else if (o.kind === 'miniboss') {
@@ -985,6 +1007,11 @@ export const UPGRADES: Upgrade[] = [
   { id: 'maitre_basilics', champions: ['sultan'], currency: 'xp', name: 'Maître des Basilics', desc: 'Tes régiments Basilics gagnent +5 % d’ATK, +10 % d’END et +10 % d’INI par niveau.', max: 5, cost: l => 4 + 2 * l },
   { id: 'caravanes', champions: ['sultan'], currency: 'xp', name: 'Caravanes du désert', desc: 'Tes régiments isolés coûtent 1 de moins par niveau.', max: 2, cost: l => [8, 14][l]! },
   { id: 'mirage_royal', champions: ['sultan'], currency: 'xp', name: 'Mirage royal', desc: 'Quand tu joues un Leader, son porteur gagne Mirage 1 par niveau.', max: 2, cost: l => [8, 14][l]! },
+  // Maskin-Pa (Nathan, 06/12/2026 ; noms des trois dernières et prix proposés par Claude).
+  { id: 'demonologie', champions: ['maskinpa'], currency: 'xp', name: 'Démonologie ancestrale', desc: 'Tes Démons à sacrifice gagnent +10 % d’ATK et d’END par niveau.', max: 5, cost: l => 4 + 2 * l },
+  { id: 'expiation', champions: ['maskinpa'], currency: 'xp', name: 'Expiation', desc: 'Après une victoire, avant de calculer la lassitude gardée, chaque régiment sacrifié pendant le combat retire 1 point à ta lassitude de fin, ou autant que son niveau, jusqu’au niveau de cette amélioration (niveau 2 : 2 points pour un régiment de niveau 2 ou plus).', max: 3, cost: l => [8, 12, 16][l]! },
+  { id: 'soif_pacte', champions: ['maskinpa'], currency: 'xp', name: 'Soif du pacte', desc: 'Tous les 5 points de lassitude gagnés par l’effet de tes cartes (4 au niveau 2, 3 au niveau 3), pioche 1 carte et gagne 1 ressource.', max: 3, cost: l => [8, 12, 16][l]! },
+  { id: 'moisson_ames', champions: ['maskinpa'], currency: 'xp', name: 'Moisson des âmes', desc: 'Tous les 4 niveaux de régiments sacrifiés (3 au niveau 2, 2 au niveau 3), gagne 1 ressource et un régiment adverse au hasard perd 2 Moral.', max: 3, cost: l => [8, 12, 16][l]! },
 ];
 /** Clé d'enregistrement : les améliorations d'Expérience sont propres à chaque champion. */
 export const upgradeKey = (u: Upgrade, champ: ChampionId) => (u.currency === 'xp' ? `${champ}:${u.id}` : u.id);
