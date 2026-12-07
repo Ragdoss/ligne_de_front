@@ -1,4 +1,5 @@
 // Mode roguelite (prototype de l'acte 1 le 03/11/2026 ; actes 2 et 3 ensuite). La logique est dans src/roguelite/run.ts.
+import { RlImg, rlArt } from './RlArt';
 import { useState } from 'react';
 import type { GameState } from '../engine/types';
 import {
@@ -41,7 +42,7 @@ function ChampionPanel({ run, meta, onDeck }: { run: RunState; meta: RunMeta; on
   const lim = defeatAt(run);
   return (
     <aside className="rl-champion" aria-label="Champion">
-      <div className="rl-crest">{championOf(run.champion).crest}</div>
+      <div className="rl-crest">{rlArt('champions', championOf(run.champion).id) ? <RlImg kind="champions" id={championOf(run.champion).id} /> : championOf(run.champion).crest}</div>
       <div className="rl-champ-body">
         <b>{championOf(run.champion).name}</b>
         <span className="muted small">Champion : {FACTION_LABEL[championOf(run.champion).faction]} · Acte {run.act}</span>
@@ -59,7 +60,7 @@ function ChampionPanel({ run, meta, onDeck }: { run: RunState; meta: RunMeta; on
         {(run.etendards ?? []).length > 0 && (
           <div className="rl-etendards">
             <span className="muted small">Étendards</span>
-            {run.etendards.map(e => <span key={e} className={`rl-etd${etendardOf(e).risky ? ' risky' : ''}`} title={etendardOf(e).desc}>{etendardOf(e).name}</span>)}
+            {run.etendards.map(e => <span key={e} className={`rl-etd${etendardOf(e).risky ? ' risky' : ''}`} title={etendardOf(e).desc}><RlImg kind="etendards" id={e} className="rl-chip-img" />{etendardOf(e).name}</span>)}
           </div>
         )}
         {(run.caravane || (run.sceau?.left ?? 0) > 0 || (run.bonusLimit ?? 0) > 0) && (
@@ -168,6 +169,7 @@ export function RogueliteScreen({ gameOpts, live, onExit }: { gameOpts: GameOpts
             const locked = !!u.unlock && !meta.unlocks.includes(u.unlock.key);
             return (
               <div key={u.id} className={`rl-upg${locked ? ' locked' : ''}`}>
+                <RlImg kind="upgrades" id={u.id} className="rl-upg-img" />
                 <b>{u.name}</b> <span className="pill">Niveau {lvl} / {u.max}</span>
                 <p className="small">{u.desc}</p>
                 {lvl < u.max && <button type="button" disabled={!!why} title={why ?? undefined} onClick={() => setMeta(buyUpgrade(meta, u.id, upChamp))}>{locked ? u.unlock!.text : `${u.cost(lvl)} ${cur === 'essence' ? 'Essence' : 'Expérience'}`}</button>}
@@ -209,7 +211,7 @@ export function RogueliteScreen({ gameOpts, live, onExit }: { gameOpts: GameOpts
             const open = !c.unlock || meta.unlocks.includes(c.unlock);
             return (
               <button type="button" key={c.id} disabled={!open} className={`rl-champ-card${champ === c.id ? ' on' : ''}${open ? '' : ' locked'}`} onClick={() => { setChamp(c.id); setUpChamp(c.id); }}>
-                <div className="rl-crest">{open ? c.crest : '?'}</div><b>{c.name}</b>
+                <div className="rl-crest">{open ? (rlArt('champions', c.id) ? <RlImg kind="champions" id={c.id} /> : c.crest) : '?'}</div><b>{c.name}</b>
                 <span className="muted small">{FACTION_LABEL[c.faction]}{open ? '' : c.unlockHint ? ` · à débloquer : ${c.unlockHint}` : ' · à débloquer par un événement'}</span>
               </button>
             );
@@ -339,7 +341,7 @@ export function RogueliteScreen({ gameOpts, live, onExit }: { gameOpts: GameOpts
             const e = etendardOf(id);
             return (
               <button type="button" key={id} className={`rl-option${e.risky ? ' risky' : ''}`} onClick={() => { const n = structuredClone(run); n.etendards = [...(n.etendards ?? []), id]; doneStep(n, [`Étendard : ${e.name}.`]); }}>
-                <span className="rl-icon" aria-hidden="true">⚑</span><b>{e.name}</b><span className="small">{e.desc}</span>
+                {rlArt('etendards', id) ? <RlImg kind="etendards" id={id} className="rl-etd-img" /> : <span className="rl-icon" aria-hidden="true">⚑</span>}<b>{e.name}</b><span className="small">{e.desc}</span>
               </button>
             );
           })}
@@ -419,6 +421,8 @@ export function RogueliteScreen({ gameOpts, live, onExit }: { gameOpts: GameOpts
             return (
               <div key={i} className={`rl-offer${done ? ' sold' : ''}`}>
                 {o.cardId && <CardTile id={o.cardId} />}
+                {o.etendard && <RlImg kind="etendards" id={o.etendard} className="rl-etd-img" />}
+                {o.benediction && <RlImg kind="upgrades" id={o.benediction} className="rl-upg-img" />}
                 <b>{label(o)}</b>
                 <button type="button" disabled={done || (o.kind === 'benediction' ? meta.offrandes < o.price || meta.unlocks.includes(o.benediction!) : run.gold < o.price) || (o.kind === 'lassitude' && run.lassitude === 0)} onClick={() => buy(i)}>{done ? 'Acheté' : o.kind === 'benediction' ? `${o.price} Offrandes` : `${o.price} or`}</button>
               </div>
